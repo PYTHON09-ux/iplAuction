@@ -288,6 +288,33 @@ const CSS = `
 .vp-res-bar i{display:block;height:100%;background:var(--bid);animation:vpBar 7s linear forwards}
 @media (max-width:860px){.vp-cin{grid-template-columns:1fr;grid-template-rows:38% 1fr}}
 
+/* IPL-style colour patterns for cinematic screens */
+@keyframes vpSweep{from{transform:translateX(-130%) skewX(-20deg)}to{transform:translateX(430%) skewX(-20deg)}}
+@keyframes vpSlab{from{transform:translateX(70%) skewX(-14deg);opacity:0}to{transform:skewX(-14deg);opacity:1}}
+@keyframes vpSpinSlow{to{transform:rotate(360deg)}}
+@keyframes vpShine{0%,60%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(520%) skewX(-20deg)}}
+.vp-cin{--c1:#1f4fd8;--c2:#081433;--s1:#ffc107;--s2:#ffffff;--text:#fff;--muted:rgba(255,255,255,.76);--surface2:rgba(255,255,255,.1);--line:rgba(255,255,255,.2);color:#fff;background:linear-gradient(125deg,var(--c2) 0%,color-mix(in srgb,var(--c1) 55%,var(--c2)) 100%)}
+.vp-pattern{position:absolute;inset:0;z-index:0;pointer-events:none;background:repeating-linear-gradient(115deg,rgba(255,255,255,.06) 0 3px,transparent 3px 36px)}
+.vp-slab{position:absolute;z-index:0;top:-10%;bottom:-10%;right:-9%;width:64%;transform:skewX(-14deg);background:linear-gradient(160deg,var(--c1),color-mix(in srgb,var(--c1) 38%,#000));box-shadow:-16px 0 0 var(--s1),-30px 0 0 rgba(255,255,255,.14);animation:vpSlab .9s cubic-bezier(.22,1,.36,1) .35s both;overflow:hidden}
+.vp-slab::after{content:"";position:absolute;top:0;bottom:0;left:0;width:14%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);animation:vpShine 4.5s ease-in-out 1.6s infinite}
+.vp-rays{position:absolute;z-index:0;left:-14%;top:50%;width:105vh;height:105vh;margin-top:-52vh;border-radius:50%;background:repeating-conic-gradient(rgba(255,255,255,.12) 0 5deg,transparent 5deg 15deg);-webkit-mask-image:radial-gradient(circle,#000 25%,transparent 68%);mask-image:radial-gradient(circle,#000 25%,transparent 68%);animation:vpSpinSlow 40s linear infinite}
+.vp-intro-body,.vp-res-body{position:relative;z-index:1}
+.vp-intro-photo,.vp-res-photo{z-index:1}
+.vp-intro-photo .vp-photo-bg,.vp-res-photo .vp-photo-bg{display:none}
+.vp-intro-photo img,.vp-res-photo img{filter:drop-shadow(0 18px 40px rgba(0,0,0,.55))}
+.vp-sw-wrap{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden}
+.vp-sw-wrap i{position:absolute;top:-10%;bottom:-10%;left:-45%;width:44%;transform:translateX(-130%) skewX(-20deg);animation:vpSweep 1.15s cubic-bezier(.65,0,.35,1) both}
+.vp-sw-wrap i:nth-child(1){background:var(--s1);animation-delay:0s}
+.vp-sw-wrap i:nth-child(2){background:var(--s2);animation-delay:.09s;width:30%}
+.vp-sw-wrap i:nth-child(3){background:var(--c1);animation-delay:.18s;width:50%}
+.vp-sw-wrap i:nth-child(4){background:var(--c2);animation-delay:.28s;width:56%}
+.vp-res-bar{z-index:7}
+.vp-res.sold .vp-res-stamp{color:var(--s1);text-shadow:0 6px 30px rgba(0,0,0,.35)}
+.vp-res.unsold .vp-res-stamp{color:#fff;background:var(--c1)}
+.vp-res.sold .vp-res-price{color:var(--s1)}
+.vp-res.unsold .vp-res-price.bad{color:#fff}
+.vp-res.unsold .vp-slab{filter:saturate(.7)}
+
 /* popped-out window: tighter chrome */
 .vp.popout .vp-strip{padding-top:10px}
 
@@ -338,11 +365,23 @@ const INTRO_MS = 5000;
    Set to false to also run it in a normal tab when fullscreen. */
 const CINEMA_NEEDS_POPOUT = true;
 
+function Swoosh() {
+  return <div className="vp-sw-wrap" aria-hidden="true"><i /><i /><i /><i /></div>;
+}
+const Backdrop = () => (
+  <>
+    <div className="vp-pattern" />
+    <div className="vp-slab" />
+    <div className="vp-rays" />
+  </>
+);
+
 function IntroOverlay({ player, color }) {
   const nums = statList(player.stats);
   const details = [player.battingStyle, player.bowlingStyle, player.nationality, player.age && `Age ${player.age}`].filter(Boolean);
   return (
-    <div className="vp-cin vp-intro" style={{ background: `linear-gradient(135deg, ${color}33, var(--bg) 62%)` }}>
+    <div className="vp-cin vp-intro" style={{ '--c1': '#1f4fd8', '--c2': '#081433' }}>
+      <Backdrop />
       <div className="vp-intro-photo">
         <PlayerPhoto player={player} color={color} />
       </div>
@@ -358,6 +397,7 @@ function IntroOverlay({ player, color }) {
         )}
         {player.basePrice != null && <div className="vp-intro-base">Base price {formatCurrency(player.basePrice)}</div>}
       </div>
+      <Swoosh />
     </div>
   );
 }
@@ -375,10 +415,12 @@ function ResultPopup({ popup, onDismiss, cinematic }) {
     return () => clearTimeout(t);
   }, [cinematic, popup]);
   if (cinematic) {
-    const accent = sold ? (team?.color || '#22c55e') : '#ef4444';
+    const c1 = sold ? (team?.color || '#1f4fd8') : '#8b1a1a';
+    const c2 = `color-mix(in srgb, ${c1} 28%, #050810)`;
     return (
       <div className={`vp-cin vp-res ${sold ? 'sold' : 'unsold'}`} ref={ref} onClick={onDismiss}
-        style={{ background: `radial-gradient(ellipse at 72% 45%, ${accent}66 0%, var(--bg) 62%)` }}>
+        style={{ '--c1': c1, '--c2': c2, '--s1': sold ? '#ffc107' : '#ef4444', '--s2': sold ? '#ffffff' : '#9ca3af' }}>
+        <Backdrop />
         <div className="vp-res-photo"><PlayerPhoto player={player} color={sold ? 'var(--ok)' : 'var(--bad)'} /></div>
         <div className="vp-res-body">
           <div className="vp-res-stamp">{sold ? 'SOLD' : 'UNSOLD'}</div>
@@ -404,6 +446,7 @@ function ResultPopup({ popup, onDismiss, cinematic }) {
           )}
         </div>
         <div className="vp-res-bar"><i /></div>
+        <Swoosh />
       </div>
     );
   }
@@ -480,7 +523,7 @@ export default function ViewerPage({ token }) {
   const cinemaRef = useRef(false);
   cinemaRef.current = cinematic;
   const loadedRef = useRef(false);
-  const introTimer = useRef(null);
+  const seenRef = useRef(new Set());
   const prevStatusRef = useRef(null);
   const prevPlayerIdRef = useRef(null);
   const shownPopupRef = useRef(null);
@@ -533,24 +576,30 @@ export default function ViewerPage({ token }) {
     try {
       const d = await api.getEventLive(token);
       const curr = d.currentSession;
+      const st = v => String(v || '').toLowerCase();
       const isNewPlayer = curr?.player?._id && curr.player._id !== prevPlayerIdRef.current;
-      if (loadedRef.current && cinemaRef.current && isNewPlayer && curr.status !== 'Sold' && curr.status !== 'Unsold') {
+      if (loadedRef.current && cinemaRef.current && isNewPlayer && !['sold', 'unsold'].includes(st(curr.status))) {
         setIntro(curr.player);
-        clearTimeout(introTimer.current);
-        introTimer.current = setTimeout(() => setIntro(null), INTRO_MS);
       }
-      loadedRef.current = true;
-      if (curr?.player?._id && (curr.status === 'Sold' || curr.status === 'Unsold')) {
-        const key = `${curr.player._id}:${curr.status}`;
-        const prevKey = `${prevPlayerIdRef.current}:${prevStatusRef.current}`;
-        if (key !== shownPopupRef.current && key !== prevKey) {
-          shownPopupRef.current = key;
+      /* Results are read from the live session AND from the newest history entry, so the
+         screen still appears when the server clears the session right after a sale. */
+      const resultOf = it => (it?.player?._id && ['sold', 'unsold'].includes(st(it.status)))
+        ? { key: `${it._id ?? it.player._id}:${st(it.status)}`, it } : null;
+      const cands = [resultOf(curr), resultOf(d.history?.[0])].filter(Boolean);
+      if (!loadedRef.current) {
+        cands.forEach(c => seenRef.current.add(c.key));
+      } else {
+        const fresh = cands.find(c => !seenRef.current.has(c.key));
+        if (fresh) {
+          cands.forEach(c => seenRef.current.add(c.key));
+          const it = fresh.it;
           setIntro(null);
-          setPopup(curr.status === 'Sold'
-            ? { type: 'sold', player: curr.player, price: curr.currentBid, team: curr.currentBidTeam, teamName: curr.currentBidTeamName }
-            : { type: 'unsold', player: curr.player });
+          setPopup(st(it.status) === 'sold'
+            ? { type: 'sold', player: it.player, price: it.currentBid, team: it.currentBidTeam, teamName: it.currentBidTeamName || it.currentBidTeam?.name }
+            : { type: 'unsold', player: it.player });
         }
       }
+      loadedRef.current = true;
       prevStatusRef.current = curr?.status ?? null;
       prevPlayerIdRef.current = curr?.player?._id ?? null;
       setData(d);
@@ -563,9 +612,16 @@ export default function ViewerPage({ token }) {
     }
   }, [token]);
 
+  /* intro timer starts only once the intro is actually on screen */
+  useEffect(() => {
+    if (!intro || !cinematic || popup) return;
+    const t = setTimeout(() => setIntro(null), INTRO_MS);
+    return () => clearTimeout(t);
+  }, [intro, cinematic, popup]);
+
   useEffect(() => {
     fetchData();
-    const id = setInterval(fetchData, 4000);
+    const id = setInterval(fetchData, 3000);
     return () => clearInterval(id);
   }, [fetchData]);
 
