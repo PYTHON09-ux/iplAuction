@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api, formatCurrency, ROLE_COLORS } from '../utils/api';
+import AnnounceBar from '../components/AnnounceBar';
 
 export default function Auction() {
   const { teams, currentAuction, setCurrentAuction, activeEvent, showToast, refreshTeams } = useApp();
@@ -13,6 +14,7 @@ export default function Auction() {
   const [showHistory, setShowHistory] = useState(false);
   const [bidFlash, setBidFlash] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null); // { type, label, fn }
+  const [announceAt, setAnnounceAt] = useState(0);
 
   const evId = activeEvent?._id;
   const minInc = activeEvent?.minBidIncrement || 10000;
@@ -52,6 +54,7 @@ export default function Auction() {
       try {
         const session = await api.startAuction(playerId, evId);
         setCurrentAuction(session);
+        setAnnounceAt(Date.now());
         setAvailablePlayers(ap => ap.filter(p => p._id !== playerId));
         setShowQueue(false);
         showToast(`Auction started for ${session.player.name}`);
@@ -360,6 +363,9 @@ export default function Auction() {
             )}
           </button>
         </div>
+
+        {/* 18-second stats announcement countdown */}
+        <AnnounceBar startedAt={announceAt} active={!!currentAuction} />
 
         {currentAuction ? (
           <>

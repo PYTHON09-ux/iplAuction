@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { api, formatCurrency, ROLE_COLORS } from '../utils/api';
+import { api, formatCurrency, ROLE_COLORS, sponsorImg } from '../utils/api';
+import { ANNOUNCE_SECONDS } from '../utils/announce';
 import ChatPanel from '../components/ChatPanel.jsx';
 
 /* ───────────────────────── helpers ───────────────────────── */
@@ -259,7 +260,7 @@ const CSS = `
 @keyframes vpStamp{0%{opacity:0;transform:scale(2.6) rotate(-9deg)}60%{opacity:1;transform:scale(.94) rotate(-4deg)}100%{transform:scale(1) rotate(-4deg)}}
 @keyframes vpBar{from{width:100%}to{width:0}}
 .vp-cin{position:fixed;inset:0;z-index:9500;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);overflow:hidden;background:var(--bg)}
-.vp-intro{animation:vpWipeOut .75s cubic-bezier(.77,0,.18,1) 4.2s forwards}
+.vp-intro{animation:vpWipeOut .75s cubic-bezier(.77,0,.18,1) calc(var(--dur,5s) - .8s) forwards}
 .vp-intro-photo,.vp-res-photo{position:relative;display:flex;align-items:flex-end;justify-content:center;min-height:0;animation:vpSlideIn .8s cubic-bezier(.22,1,.36,1) both}
 .vp-intro-photo img,.vp-res-photo img{position:relative;width:100%;height:100%;object-fit:contain;object-position:center bottom}
 .vp-intro-body,.vp-res-body{display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,22px);padding:clamp(24px,4vw,72px);min-width:0}
@@ -315,6 +316,81 @@ const CSS = `
 .vp-res.unsold .vp-res-price.bad{color:#fff}
 .vp-res.unsold .vp-slab{filter:saturate(.7)}
 
+/* hero banner, sponsors, announcement */
+@keyframes vpShimmer{to{background-position:200% center}}
+@keyframes vpFlash{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes vpMarq{to{transform:translateX(-50%)}}
+@keyframes vpKen{from{transform:scale(1)}to{transform:scale(1.07)}}
+.vp-kicker{font-weight:700;font-size:15px}
+.vp-hero{position:relative;flex-shrink:0;margin:12px 18px 10px;border-radius:var(--r);overflow:hidden;display:flex;align-items:center;gap:clamp(16px,3vw,40px);padding:clamp(14px,2.4vh,26px) clamp(16px,3vw,40px);min-height:clamp(170px,27vh,320px);background:linear-gradient(120deg,#081433,#1b2f78 60%,#2b1a6b);color:#fff;border:1px solid var(--line)}
+.vp-hero.compact{min-height:0;padding:10px 18px;gap:16px}
+.vp-hero-bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(36px) saturate(1.3);opacity:.45;transform:scale(1.2)}
+.vp-hero::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 3px,transparent 3px 36px);pointer-events:none}
+.vp-hero-banner{position:relative;z-index:1;flex:0 1 48%;align-self:stretch;display:flex;align-items:center;justify-content:center;min-width:0}
+.vp-hero-banner img{max-width:100%;max-height:clamp(140px,25vh,290px);object-fit:contain;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.vp-hero.compact .vp-hero-banner{flex:0 0 auto;align-self:auto}
+.vp-hero.compact .vp-hero-banner img{max-height:68px;max-width:220px;border-radius:8px}
+.vp-hero-text{position:relative;z-index:1;min-width:0;flex:1}
+.vp-hero-name{font-family:var(--disp);font-weight:800;line-height:.95;font-size:clamp(2.4rem,6vw,6.2rem);text-shadow:0 4px 24px rgba(0,0,0,.4)}
+.vp-hero.compact .vp-hero-name{font-size:clamp(1.5rem,2.8vw,2.6rem)}
+.vp-hero-meta{margin-top:10px;color:rgba(255,255,255,.78);font-size:clamp(13px,1.4vw,19px)}
+.vp-hero.compact .vp-hero-meta{margin-top:4px;font-size:13px}
+
+.vp-ticker{display:flex;align-items:center;flex-shrink:0;height:56px;margin:0 18px 10px;border-radius:12px;overflow:hidden;background:linear-gradient(90deg,#0a1433,#21104a 50%,#0a1433);border:1px solid rgba(255,255,255,.12)}
+.vp-ticker-label{flex-shrink:0;height:100%;display:flex;align-items:center;padding:0 30px 0 18px;font-family:var(--disp);font-size:1.15rem;font-weight:700;color:#1a1200;background:linear-gradient(135deg,#ffc107,#ff9800);clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.vp-ticker-view{flex:1;min-width:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+.vp-marq{display:flex;align-items:center;width:max-content;animation:vpMarq 40s linear infinite}
+.vp-spn{display:inline-flex;align-items:center;gap:12px;padding:0 0 0 26px;white-space:nowrap}
+.vp-spn::after{content:"";width:8px;height:8px;margin-left:26px;background:#ffc107;transform:rotate(45deg);opacity:.85}
+.vp-spn img{height:34px;max-width:120px;object-fit:contain;background:rgba(255,255,255,.95);border-radius:7px;padding:3px 8px}
+.vp-spn-name,.vp-spot-name{background:linear-gradient(90deg,var(--g1),var(--g2),var(--g1));background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:vpShimmer 3.2s linear infinite;filter:drop-shadow(0 0 10px var(--gl))}
+.vp-spn-name{font-family:var(--disp);font-size:1.55rem;font-weight:800;letter-spacing:.02em}
+.t-Title{--g1:#ffc107;--g2:#fff6c8;--gl:rgba(255,193,7,.55)}
+.t-Associate{--g1:#38d9f5;--g2:#e6fbff;--gl:rgba(56,217,245,.5)}
+.t-Partner{--g1:#ff6fb5;--g2:#ffe3f1;--gl:rgba(255,111,181,.5)}
+.vp-spn.t-Title .vp-spn-name{font-size:1.85rem;animation:vpShimmer 2.4s linear infinite,vpFlash 1.5s ease-in-out infinite}
+
+.vp-dark{--text:#fff;--muted:rgba(255,255,255,.76);--surface2:rgba(255,255,255,.1);--line:rgba(255,255,255,.2);color:#fff}
+.vp-idle{grid-column:1/-1;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:linear-gradient(125deg,#081433,#1b2f78 70%,#2b1a6b);--c1:#1f4fd8;--s1:#ffc107}
+.vp-idle .vp-slab{width:46%}
+.vp-idle-in{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2vh,22px);max-width:100%}
+.vp-idle-brand{display:flex;flex-direction:column;align-items:center;gap:10px}
+.vp-idle-brand img{max-height:22vh;max-width:70vw;object-fit:contain;border-radius:12px}
+.vp-idle-kick{font-size:clamp(14px,1.5vw,20px);color:var(--muted);font-weight:600}
+.vp-spot{display:flex;flex-direction:column;align-items:center;gap:12px;animation:vpPop .7s cubic-bezier(.22,1,.36,1) both;max-width:100%}
+.vp-spot-tier{padding:4px 14px;border-radius:99px;font-size:clamp(12px,1.2vw,16px);font-weight:700;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25)}
+.vp-spot-logo{background:rgba(255,255,255,.96);border-radius:18px;padding:clamp(10px,2vh,22px) clamp(18px,3vw,44px);box-shadow:0 20px 60px rgba(0,0,0,.4);max-width:92%}
+.vp-spot-logo img{display:block;max-height:clamp(60px,16vh,210px);max-width:100%;object-fit:contain}
+.vp-spot-name{font-family:var(--disp);font-weight:800;line-height:1;font-size:clamp(2.6rem,7vw,7.5rem);animation:vpShimmer 3s linear infinite,vpFlash 1.8s ease-in-out infinite}
+.vp-dots{display:flex;gap:8px}
+.vp-spdot{width:9px;height:9px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.3);cursor:pointer}
+.vp-spdot.on{background:#ffc107;transform:scale(1.3)}
+
+.vp-announce{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:var(--r-sm);background:var(--warn-bg);border:1px solid var(--warn);color:var(--warn);font-weight:700}
+.vp-announce small{display:block;font-weight:500;color:var(--muted)}
+.vp-announce .n{font-family:var(--disp);font-size:2rem;line-height:1}
+.vp-announce i{position:absolute;left:0;bottom:0;height:3px;background:var(--warn);transition:width .2s linear}
+
+.vp-ring{position:absolute;z-index:8;top:clamp(14px,3vh,34px);right:clamp(14px,3vw,40px);display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;font-size:clamp(11px,1.1vw,15px);font-weight:600}
+.vp-ring-box{position:relative;width:clamp(76px,9vw,120px);height:clamp(76px,9vw,120px)}
+.vp-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.vp-ring circle{fill:none;stroke-width:7}
+.vp-ring .bg{stroke:rgba(255,255,255,.22)}
+.vp-ring .fg{stroke:#ffc107;stroke-linecap:round;transition:stroke-dashoffset .2s linear}
+.vp-ring-n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--disp);font-weight:800;font-size:clamp(2rem,3.6vw,3.6rem)}
+.vp-intro-photo img{animation:vpKen var(--dur,18s) ease-out both;transform-origin:center bottom}
+@media (max-width:860px){
+  .vp-hero{flex-direction:column;text-align:center;margin:8px 12px;min-height:0;gap:10px}
+  .vp-hero-banner{flex:none;width:100%}
+  .vp-hero-banner img{max-height:20vh}
+  .vp-hero.compact{flex-direction:row;text-align:left;padding:8px 12px}
+  .vp-hero.compact .vp-hero-banner{width:auto}
+  .vp-hero.compact .vp-hero-banner img{max-height:48px;max-width:110px}
+  .vp-ticker{margin:0 12px 8px;height:48px}
+  .vp-spn-name{font-size:1.25rem}
+}
+@media (max-width:520px){.vp-ticker-label{display:none}}
+
 /* popped-out window: tighter chrome */
 .vp.popout .vp-strip{padding-top:10px}
 
@@ -360,7 +436,6 @@ function PlayerPhoto({ player, color }) {
 }
 
 const RESULT_MS = 7000;
-const INTRO_MS = 5000;
 /* Cinematic mode runs only in the pop-out window while fullscreen.
    Set to false to also run it in a normal tab when fullscreen. */
 const CINEMA_NEEDS_POPOUT = true;
@@ -376,28 +451,166 @@ const Backdrop = () => (
   </>
 );
 
-function IntroOverlay({ player, color }) {
+/* counts down `total` seconds from mount, then calls onDone once */
+function useCountdown(total, onDone) {
+  const [left, setLeft] = useState(total);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  useEffect(() => {
+    const start = Date.now();
+    const id = setInterval(() => {
+      const l = Math.max(0, total - (Date.now() - start) / 1000);
+      setLeft(l);
+      if (l <= 0) { clearInterval(id); doneRef.current?.(); }
+    }, 200);
+    return () => clearInterval(id);
+  }, [total]);
+  return left;
+}
+
+function CountUp({ value, delay = 900, duration = 1800 }) {
+  const n = Number(value);
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    let raf;
+    const t0 = performance.now();
+    const tick = t => {
+      const k = Math.max(0, Math.min(1, (t - t0 - delay) / duration));
+      setV(n * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [n, delay, duration]);
+  const dec = Number.isInteger(n) ? 0 : (String(n).split('.')[1] || '').length;
+  return <>{v.toFixed(dec)}</>;
+}
+
+function IntroOverlay({ player, seconds, onDone }) {
+  const left = useCountdown(seconds, onDone);
   const nums = statList(player.stats);
   const details = [player.battingStyle, player.bowlingStyle, player.nationality, player.age && `Age ${player.age}`].filter(Boolean);
+  const C = 2 * Math.PI * 42;
   return (
-    <div className="vp-cin vp-intro" style={{ '--c1': '#1f4fd8', '--c2': '#081433' }}>
+    <div className="vp-cin vp-intro" style={{ '--c1': '#1f4fd8', '--c2': '#081433', '--dur': `${seconds}s` }}>
       <Backdrop />
-      <div className="vp-intro-photo">
-        <PlayerPhoto player={player} color={color} />
-      </div>
+      <div className="vp-intro-photo"><PlayerPhoto player={player} color="#ffc107" /></div>
       <div className="vp-intro-body">
         <div className="vp-intro-next">Next player on the block</div>
-        <div><span className="vp-role" style={{ background: `${color}22`, color }}>{player.role}</span></div>
+        <div><span className="vp-role" style={{ background: 'rgba(255,193,7,.2)', color: '#ffc107' }}>{player.role}</span></div>
         <div className="vp-intro-name">{player.name}</div>
         {details.length > 0 && <div className="vp-intro-sub">{details.join(', ')}</div>}
         {nums.length > 0 && (
           <div className="vp-intro-nums">
-            {nums.map(n => <div key={n.label} className="vp-num"><b style={{ color: n.color }}>{n.val}</b><span>{n.label}</span></div>)}
+            {nums.map(n => <div key={n.label} className="vp-num"><b style={{ color: n.color }}><CountUp value={n.val} /></b><span>{n.label}</span></div>)}
           </div>
         )}
         {player.basePrice != null && <div className="vp-intro-base">Base price {formatCurrency(player.basePrice)}</div>}
       </div>
+      <div className="vp-ring" aria-live="off">
+        <div className="vp-ring-box">
+          <svg viewBox="0 0 100 100"><circle className="bg" cx="50" cy="50" r="42" /><circle className="fg" cx="50" cy="50" r="42" strokeDasharray={C} strokeDashoffset={C * (1 - left / seconds)} /></svg>
+          <div className="vp-ring-n">{Math.ceil(left)}</div>
+        </div>
+        <span>Bidding opens in</span>
+      </div>
+      <div className="vp-res-bar"><i style={{ animationDuration: `${seconds}s` }} /></div>
       <Swoosh />
+    </div>
+  );
+}
+
+function AnnounceBanner({ seconds, onDone }) {
+  const left = useCountdown(seconds, onDone);
+  return (
+    <div className="vp-announce">
+      <div>Player announcement<small>Bidding opens shortly</small></div>
+      <b className="n">{Math.ceil(left)}s</b>
+      <i style={{ width: `${(left / seconds) * 100}%` }} />
+    </div>
+  );
+}
+
+const TIER_LABEL = { Title: 'Title sponsor', Associate: 'Associate sponsor', Partner: 'Partner' };
+
+function SponsorChip({ s }) {
+  const src = sponsorImg(s);
+  return (
+    <span className={`vp-spn t-${s.tier}`}>
+      {src && <img src={src} alt="" />}
+      <span className="vp-spn-name">{s.name}</span>
+    </span>
+  );
+}
+
+function SponsorTicker({ sponsors }) {
+  let base = sponsors;
+  while (base.length < 8) base = base.concat(sponsors);
+  const items = [...base, ...base];
+  return (
+    <section className="vp-ticker" aria-label="Sponsors">
+      <div className="vp-ticker-label">Our sponsors</div>
+      <div className="vp-ticker-view">
+        <div className="vp-marq" style={{ animationDuration: `${base.length * 4}s` }}>
+          {items.map((s, i) => <SponsorChip key={i} s={s} />)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* shown between players: rotating sponsor spotlight (or a plain waiting message) */
+function IdleStage({ event, sponsors, last, fullscreen }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (sponsors.length < 2) return;
+    const id = setInterval(() => setI(x => (x + 1) % sponsors.length), 5500);
+    return () => clearInterval(id);
+  }, [sponsors.length]);
+  const cur = sponsors.length ? sponsors[i % sponsors.length] : null;
+  const src = cur ? sponsorImg(cur) : '';
+  return (
+    <div className="vp-card vp-idle vp-dark">
+      <Backdrop />
+      <div className="vp-idle-in">
+        {fullscreen && (
+          <div className="vp-idle-brand">
+            {event.logo && <img src={event.logo} alt="" />}
+            <div className="vp-hero-name">{event.name}</div>
+          </div>
+        )}
+        <div className="vp-idle-kick">Next player coming up shortly</div>
+        {cur ? (
+          <>
+            <div className={`vp-spot t-${cur.tier}`} key={cur._id}>
+              <div className="vp-spot-tier">{TIER_LABEL[cur.tier] || 'Sponsor'}</div>
+              {src && <div className="vp-spot-logo"><img src={src} alt={cur.name} /></div>}
+              <div className="vp-spot-name">{cur.name}</div>
+            </div>
+            {sponsors.length > 1 && (
+              <div className="vp-dots">
+                {sponsors.map((s, k) => <button key={s._id} className={`vp-spdot${k === i ? ' on' : ''}`} onClick={() => setI(k)} aria-label={s.name} />)}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="vp-wait-ic"><Icon name="clock" size={28} /></div>
+            <h2 style={{ fontFamily: 'var(--disp)', fontSize: '2.2rem' }}>Waiting for the next player</h2>
+          </>
+        )}
+        {last && (
+          <div className="vp-last">
+            <small>Last result</small>
+            <b>{last.player?.name}</b>
+            <div style={{ color: last.status === 'Sold' ? '#2ecc71' : '#ff7a72', fontWeight: 600, marginTop: 2 }}>
+              {last.status === 'Sold'
+                ? `${formatCurrency(last.currentBid)} to ${last.currentBidTeam?.name || last.currentBidTeam?.shortName}`
+                : 'Unsold'}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -578,7 +791,7 @@ export default function ViewerPage({ token }) {
       const curr = d.currentSession;
       const st = v => String(v || '').toLowerCase();
       const isNewPlayer = curr?.player?._id && curr.player._id !== prevPlayerIdRef.current;
-      if (loadedRef.current && cinemaRef.current && isNewPlayer && !['sold', 'unsold'].includes(st(curr.status))) {
+      if (loadedRef.current && isNewPlayer && !['sold', 'unsold'].includes(st(curr.status))) {
         setIntro(curr.player);
       }
       /* Results are read from the live session AND from the newest history entry, so the
@@ -612,12 +825,15 @@ export default function ViewerPage({ token }) {
     }
   }, [token]);
 
-  /* intro timer starts only once the intro is actually on screen */
+  /* sponsors: loaded once, refreshed every minute */
+  const [sponsors, setSponsors] = useState([]);
   useEffect(() => {
-    if (!intro || !cinematic || popup) return;
-    const t = setTimeout(() => setIntro(null), INTRO_MS);
-    return () => clearTimeout(t);
-  }, [intro, cinematic, popup]);
+    let alive = true;
+    const load = () => api.getSponsors({ token }).then(r => { if (alive) setSponsors(Array.isArray(r) ? r : []); }).catch(() => {});
+    load();
+    const id = setInterval(load, 60000);
+    return () => { alive = false; clearInterval(id); };
+  }, [token]);
 
   useEffect(() => {
     fetchData();
@@ -779,21 +995,16 @@ export default function ViewerPage({ token }) {
   return (
     <div className={`vp${fullscreen ? ' fs' : ''}${isPopout ? ' popout' : ''}`} data-theme={theme} ref={rootRef}>
       {popup && <ResultPopup popup={popup} cinematic={cinematic} onDismiss={() => setPopup(null)} />}
-      {intro && cinematic && !popup && <IntroOverlay player={intro} color={ROLE_COLORS[intro.role] || '#f5a623'} />}
+      {intro && cinematic && !popup && <IntroOverlay key={intro._id} player={intro} seconds={ANNOUNCE_SECONDS} onDone={() => setIntro(null)} />}
 
       {fullscreen && <button className="vp-ibtn vp-fs-exit" onClick={toggleFullscreen} aria-label="Exit full screen"><Icon name="shrink" /></button>}
 
       {!fullscreen && (
-        <header className="vp-head">
-          <div className="vp-brand">
-            {event.logo
-              ? <img src={event.logo} alt="" className="vp-logo" />
-              : <div className="vp-logo"><Icon name="bat" size={20} /></div>}
-            <div style={{ minWidth: 0 }}>
-              <div className="vp-title">{event.name}</div>
-              {event.season && <div className="vp-season">Season {event.season}</div>}
+        <>
+          <header className="vp-head">
+            <div className="vp-brand">
+              <div className="vp-kicker">Live auction{event.season ? `, season ${event.season}` : ''}</div>
             </div>
-          </div>
           <div className="vp-tools">
             <div className={`vp-live${live && !paused ? '' : ' idle'}`}>
               {live && !paused && <span className="vp-dot" />}
@@ -807,7 +1018,23 @@ export default function ViewerPage({ token }) {
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
             </button>
           </div>
-        </header>
+          </header>
+
+          <section className={`vp-hero${p ? ' compact' : ''}`}>
+            {event.logo && <div className="vp-hero-bg" style={{ backgroundImage: `url(${event.logo})` }} />}
+            <div className="vp-hero-banner">
+              {event.logo ? <img src={event.logo} alt={event.name} /> : <div className="vp-logo" style={{ width: 72, height: 72 }}><Icon name="bat" size={34} /></div>}
+            </div>
+            <div className="vp-hero-text">
+              <div className="vp-hero-name">{event.name}</div>
+              {(event.season || event.description) && (
+                <div className="vp-hero-meta">{[event.season && `Season ${event.season}`, event.description].filter(Boolean).join(', ')}</div>
+              )}
+            </div>
+          </section>
+
+          {sponsors.length > 0 && <SponsorTicker sponsors={sponsors} />}
+        </>
       )}
 
       {!fullscreen && (
@@ -829,6 +1056,7 @@ export default function ViewerPage({ token }) {
                 {status === 'Unsold' && <div className="vp-badge unsold"><Icon name="x" size={14} />Unsold</div>}
               </div>
               <div className="vp-card vp-info" key={`in-${p._id}`}>
+                {intro?._id === p._id && !cinematic && !popup && <AnnounceBanner seconds={ANNOUNCE_SECONDS} onDone={() => setIntro(null)} />}
                 <div>
                   <div className="vp-role" style={{ background: `${roleColor}22`, color: roleColor }}>{p.role}</div>
                   <div className="vp-name">{p.name}</div>
@@ -859,22 +1087,7 @@ export default function ViewerPage({ token }) {
               </div>
             </>
           ) : (
-            <div className="vp-card vp-wait">
-              <div className="vp-wait-ic"><Icon name="clock" size={28} /></div>
-              <h2>Waiting for the next player</h2>
-              <p>The auctioneer will bring the next player up shortly. This page updates by itself.</p>
-              {history.length > 0 && (
-                <div className="vp-last">
-                  <small>Last result</small>
-                  <b>{history[0]?.player?.name}</b>
-                  <div style={{ color: history[0]?.status === 'Sold' ? 'var(--ok)' : 'var(--bad)', fontWeight: 600, marginTop: 2 }}>
-                    {history[0]?.status === 'Sold'
-                      ? `${formatCurrency(history[0]?.currentBid)} to ${history[0]?.currentBidTeam?.name || history[0]?.currentBidTeam?.shortName}`
-                      : 'Unsold'}
-                  </div>
-                </div>
-              )}
-            </div>
+            <IdleStage event={event} sponsors={sponsors} last={history[0]} fullscreen={fullscreen} />
           )}
         </div>
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api, formatCurrency } from '../utils/api';
+import SponsorManager from '../components/SponsorManager';
 
 export default function Dashboard({ setPage }) {
   const { stats, refreshStats, teams, refreshTeams, activeEvent, showToast } = useApp();
@@ -217,6 +218,9 @@ export default function Dashboard({ setPage }) {
           )}
         </div>
       </div>
+
+      {/* ── Sponsors ── */}
+      {activeEvent && <SponsorManager />}
 
       {/* ── Viewer Link ── */}
       {activeEvent && (

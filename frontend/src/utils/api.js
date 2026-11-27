@@ -35,6 +35,11 @@ export const api = {
   deleteEvent: (id) => fetch(`${BASE}/events/${id}`, { method: 'DELETE', headers: authHeaders() }).then(handle),
   getEventLive: (token) => fetch(`${BASE}/events/${token}/live`).then(handle),
 
+  // Sponsors  (NEW)
+  getSponsors: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/sponsors?${q}`).then(handle); },
+  addSponsor: (fd) => fetch(`${BASE}/sponsors`, { method: 'POST', headers: authFormHeaders(), body: fd }).then(handle),
+  deleteSponsor: (id) => fetch(`${BASE}/sponsors/${id}`, { method: 'DELETE', headers: authHeaders() }).then(handle),
+
   // Players
   getPlayers: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/players${q ? '?' + q : ''}`).then(handle); },
   getPlayer: (id) => fetch(`${BASE}/players/${id}`).then(handle),
@@ -65,6 +70,9 @@ export const api = {
   seedDemo: () => fetch(`${BASE}/seed/demo`, { method: 'POST', headers: authHeaders() }).then(handle),
   resetAuction: (auctionEvent) => fetch(`${BASE}/seed/reset`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ auctionEvent }) }).then(handle),
 };
+
+/** Full URL of a sponsor's image (empty string when the sponsor has none). */
+export const sponsorImg = (s) => (s?.imagePath ? `${BASE}${s.imagePath}` : '');
 
 export const formatCurrency = (amount) => {
   // if (!amount && amount !== 0) return '—';
