@@ -233,6 +233,61 @@ const CSS = `
 .vp.fs .vp-sub{font-size:clamp(14px,1.6vw,22px)}
 .vp.fs .vp-fs-exit{position:fixed;top:calc(12px + var(--sat));right:12px;z-index:100}
 
+/* bigger right-hand bidding area */
+.vp-stage{grid-template-columns:minmax(0,4fr) minmax(0,7fr)}
+.vp-name{font-size:clamp(2.8rem,5.6vw,6rem)}
+.vp-bid{padding:20px 24px}
+.vp-bid-label{font-size:clamp(13px,1.2vw,17px)}
+.vp-bid-amt{font-size:clamp(3.4rem,6.8vw,7.4rem)}
+.vp-bidder{gap:14px}
+.vp-bidder .vp-tlogo{width:clamp(50px,5vw,80px);height:clamp(50px,5vw,80px);border-radius:14px;font-size:1.2rem}
+.vp-bidder b{font-family:var(--disp);font-size:clamp(1.6rem,3.2vw,3.2rem);font-weight:800;line-height:1.05}
+.vp-bidder small{font-size:clamp(12px,1.1vw,16px)}
+.vp-hist{display:flex;flex-direction:column;gap:6px}
+.vp-hist-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 18px;border-radius:var(--r-sm);background:var(--surface2);border:1px solid var(--line);font-family:var(--disp);font-weight:700;font-size:clamp(1.3rem,2.5vw,2.5rem);line-height:1.1;color:var(--muted)}
+.vp-hist-row span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vp-hist-row span:last-child{font-variant-numeric:tabular-nums}
+.vp-hist-row.top{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok);animation:vpBump .35s ease}
+.vp.fs .vp-stage{grid-template-columns:minmax(0,4fr) minmax(0,7fr)}
+.vp.fs .vp-hist-row{font-size:clamp(1.7rem,3.2vw,3.6rem);padding:12px 22px}
+.vp.fs .vp-bidder b{font-size:clamp(2rem,4.4vw,5rem)}
+
+/* cinematic mode (pop-out + fullscreen only) */
+@keyframes vpRise{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
+@keyframes vpSlideIn{from{opacity:0;transform:translateX(-7%) scale(1.06)}to{opacity:1;transform:none}}
+@keyframes vpWipeOut{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
+@keyframes vpStamp{0%{opacity:0;transform:scale(2.6) rotate(-9deg)}60%{opacity:1;transform:scale(.94) rotate(-4deg)}100%{transform:scale(1) rotate(-4deg)}}
+@keyframes vpBar{from{width:100%}to{width:0}}
+.vp-cin{position:fixed;inset:0;z-index:9500;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);overflow:hidden;background:var(--bg)}
+.vp-intro{animation:vpWipeOut .75s cubic-bezier(.77,0,.18,1) 4.2s forwards}
+.vp-intro-photo,.vp-res-photo{position:relative;display:flex;align-items:flex-end;justify-content:center;min-height:0;animation:vpSlideIn .8s cubic-bezier(.22,1,.36,1) both}
+.vp-intro-photo img,.vp-res-photo img{position:relative;width:100%;height:100%;object-fit:contain;object-position:center bottom}
+.vp-intro-body,.vp-res-body{display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,22px);padding:clamp(24px,4vw,72px);min-width:0}
+.vp-intro-body>*{animation:vpRise .7s cubic-bezier(.22,1,.36,1) both}
+.vp-intro-body>:nth-child(1){animation-delay:.25s}.vp-intro-body>:nth-child(2){animation-delay:.4s}.vp-intro-body>:nth-child(3){animation-delay:.55s}.vp-intro-body>:nth-child(4){animation-delay:.7s}.vp-intro-body>:nth-child(5){animation-delay:.95s}.vp-intro-body>:nth-child(6){animation-delay:1.15s}
+.vp-intro-next{font-size:clamp(14px,1.5vw,22px);color:var(--muted);font-weight:600}
+.vp-intro-name,.vp-res-name{font-family:var(--disp);font-weight:800;line-height:.92;font-size:clamp(3.4rem,8.4vw,10rem)}
+.vp-intro-sub{font-size:clamp(14px,1.7vw,24px);color:var(--muted)}
+.vp-intro-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px}
+.vp-intro-nums .vp-num{padding:14px 16px}
+.vp-intro-nums .vp-num b{font-size:clamp(2rem,4vw,4.4rem)}
+.vp-intro-nums .vp-num span{font-size:clamp(12px,1.2vw,17px)}
+.vp-intro-base{font-family:var(--disp);font-size:clamp(1.6rem,3vw,3.4rem);font-weight:700;color:var(--bid)}
+.vp-res-stamp{align-self:flex-start;font-family:var(--disp);font-weight:800;line-height:1;font-size:clamp(4.5rem,12vw,13rem);letter-spacing:.02em;padding:0 .18em;border:.06em solid currentColor;border-radius:.12em;animation:vpStamp .6s cubic-bezier(.22,1,.36,1) .25s both;transform:rotate(-4deg)}
+.vp-res.sold .vp-res-stamp{color:var(--ok)}.vp-res.unsold .vp-res-stamp{color:var(--bad)}
+.vp-res-name{font-size:clamp(2.6rem,6vw,7rem);animation:vpRise .6s ease .6s both}
+.vp-res-to{font-size:clamp(14px,1.6vw,22px);color:var(--muted);animation:vpRise .6s ease .8s both}
+.vp-res-team{display:flex;align-items:center;gap:clamp(12px,2vw,28px);animation:vpRise .6s ease .9s both}
+.vp-res-team .vp-tlogo{width:clamp(64px,8vw,130px);height:clamp(64px,8vw,130px);border-radius:20px;font-size:1.8rem}
+.vp-res-team span{font-family:var(--disp);font-weight:800;line-height:1;font-size:clamp(2.4rem,6vw,7rem)}
+.vp-res-price{font-family:var(--disp);font-weight:800;line-height:1;font-size:clamp(3.4rem,9vw,10rem);color:var(--ok);animation:vpRise .6s ease 1.1s both}
+.vp-res-price.bad{color:var(--bad);font-size:clamp(2.4rem,5vw,6rem)}
+.vp-res-sub{font-size:clamp(14px,1.6vw,24px);color:var(--muted);animation:vpRise .6s ease 1.2s both}
+.vp-res.unsold .vp-res-photo{filter:grayscale(.85)}
+.vp-res-bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--line)}
+.vp-res-bar i{display:block;height:100%;background:var(--bid);animation:vpBar 7s linear forwards}
+@media (max-width:860px){.vp-cin{grid-template-columns:1fr;grid-template-rows:38% 1fr}}
+
 /* popped-out window: tighter chrome */
 .vp.popout .vp-strip{padding-top:10px}
 
@@ -277,11 +332,81 @@ function PlayerPhoto({ player, color }) {
   );
 }
 
-function ResultPopup({ popup, onDismiss }) {
+const RESULT_MS = 7000;
+const INTRO_MS = 5000;
+/* Cinematic mode runs only in the pop-out window while fullscreen.
+   Set to false to also run it in a normal tab when fullscreen. */
+const CINEMA_NEEDS_POPOUT = true;
+
+function IntroOverlay({ player, color }) {
+  const nums = statList(player.stats);
+  const details = [player.battingStyle, player.bowlingStyle, player.nationality, player.age && `Age ${player.age}`].filter(Boolean);
+  return (
+    <div className="vp-cin vp-intro" style={{ background: `linear-gradient(135deg, ${color}33, var(--bg) 62%)` }}>
+      <div className="vp-intro-photo">
+        <PlayerPhoto player={player} color={color} />
+      </div>
+      <div className="vp-intro-body">
+        <div className="vp-intro-next">Next player on the block</div>
+        <div><span className="vp-role" style={{ background: `${color}22`, color }}>{player.role}</span></div>
+        <div className="vp-intro-name">{player.name}</div>
+        {details.length > 0 && <div className="vp-intro-sub">{details.join(', ')}</div>}
+        {nums.length > 0 && (
+          <div className="vp-intro-nums">
+            {nums.map(n => <div key={n.label} className="vp-num"><b style={{ color: n.color }}>{n.val}</b><span>{n.label}</span></div>)}
+          </div>
+        )}
+        {player.basePrice != null && <div className="vp-intro-base">Base price {formatCurrency(player.basePrice)}</div>}
+      </div>
+    </div>
+  );
+}
+
+function ResultPopup({ popup, onDismiss, cinematic }) {
   const ref = useRef(null);
   const sold = popup.type === 'sold';
   const { player, price, team, teamName } = popup;
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
   useEffect(() => { if (sold && ref.current) spawnConfetti(ref.current); }, [sold]);
+  useEffect(() => {
+    if (!cinematic) return;
+    const t = setTimeout(() => dismissRef.current(), RESULT_MS);
+    return () => clearTimeout(t);
+  }, [cinematic, popup]);
+  if (cinematic) {
+    const accent = sold ? (team?.color || '#22c55e') : '#ef4444';
+    return (
+      <div className={`vp-cin vp-res ${sold ? 'sold' : 'unsold'}`} ref={ref} onClick={onDismiss}
+        style={{ background: `radial-gradient(ellipse at 72% 45%, ${accent}66 0%, var(--bg) 62%)` }}>
+        <div className="vp-res-photo"><PlayerPhoto player={player} color={sold ? 'var(--ok)' : 'var(--bad)'} /></div>
+        <div className="vp-res-body">
+          <div className="vp-res-stamp">{sold ? 'SOLD' : 'UNSOLD'}</div>
+          <div className="vp-res-name">{player.name}</div>
+          {sold ? (
+            <>
+              <div className="vp-res-to">sold to</div>
+              <div className="vp-res-team">
+                <div className="vp-tlogo" style={{ background: team?.color || 'var(--surface2)' }}>
+                  {team?.logo ? <img src={team.logo} alt="" /> : team?.shortName}
+                </div>
+                <span>{teamName}</span>
+              </div>
+              <div className="vp-res-price">{formatCurrency(price)}</div>
+              {team?.remainingBudget != null && <div className="vp-res-sub">Purse left {formatCurrency(team.remainingBudget)}</div>}
+            </>
+          ) : (
+            <>
+              <div className="vp-res-sub">No team placed a bid</div>
+              <div className="vp-res-price bad">{formatCurrency(player.basePrice)}</div>
+              <div className="vp-res-sub">Base price</div>
+            </>
+          )}
+        </div>
+        <div className="vp-res-bar"><i /></div>
+      </div>
+    );
+  }
   return (
     <div className="vp-modal" ref={ref} onClick={onDismiss} role="dialog" aria-modal="true">
       <div className={`vp-pop ${sold ? 'sold' : 'unsold'}`} onClick={e => e.stopPropagation()}>
@@ -350,6 +475,12 @@ export default function ViewerPage({ token }) {
   const [unread, setUnread] = useState(0);
   const [installEvt, setInstallEvt] = useState(null);
 
+  const [intro, setIntro] = useState(null);
+  const cinematic = fullscreen && (!CINEMA_NEEDS_POPOUT || isPopout);
+  const cinemaRef = useRef(false);
+  cinemaRef.current = cinematic;
+  const loadedRef = useRef(false);
+  const introTimer = useRef(null);
   const prevStatusRef = useRef(null);
   const prevPlayerIdRef = useRef(null);
   const shownPopupRef = useRef(null);
@@ -402,11 +533,19 @@ export default function ViewerPage({ token }) {
     try {
       const d = await api.getEventLive(token);
       const curr = d.currentSession;
+      const isNewPlayer = curr?.player?._id && curr.player._id !== prevPlayerIdRef.current;
+      if (loadedRef.current && cinemaRef.current && isNewPlayer && curr.status !== 'Sold' && curr.status !== 'Unsold') {
+        setIntro(curr.player);
+        clearTimeout(introTimer.current);
+        introTimer.current = setTimeout(() => setIntro(null), INTRO_MS);
+      }
+      loadedRef.current = true;
       if (curr?.player?._id && (curr.status === 'Sold' || curr.status === 'Unsold')) {
         const key = `${curr.player._id}:${curr.status}`;
         const prevKey = `${prevPlayerIdRef.current}:${prevStatusRef.current}`;
         if (key !== shownPopupRef.current && key !== prevKey) {
           shownPopupRef.current = key;
+          setIntro(null);
           setPopup(curr.status === 'Sold'
             ? { type: 'sold', player: curr.player, price: curr.currentBid, team: curr.currentBidTeam, teamName: curr.currentBidTeamName }
             : { type: 'unsold', player: curr.player });
@@ -583,7 +722,8 @@ export default function ViewerPage({ token }) {
 
   return (
     <div className={`vp${fullscreen ? ' fs' : ''}${isPopout ? ' popout' : ''}`} data-theme={theme} ref={rootRef}>
-      {popup && <ResultPopup popup={popup} onDismiss={() => setPopup(null)} />}
+      {popup && <ResultPopup popup={popup} cinematic={cinematic} onDismiss={() => setPopup(null)} />}
+      {intro && cinematic && !popup && <IntroOverlay player={intro} color={ROLE_COLORS[intro.role] || '#f5a623'} />}
 
       {fullscreen && <button className="vp-ibtn vp-fs-exit" onClick={toggleFullscreen} aria-label="Exit full screen"><Icon name="shrink" /></button>}
 
@@ -639,21 +779,23 @@ export default function ViewerPage({ token }) {
                   {details.length > 0 && <div className="vp-sub">{details.join(', ')}</div>}
                 </div>
                 {renderBid()}
+                {sess.bids?.length > 0 && (
+                  <div>
+                    <div className="vp-sec">Latest bids</div>
+                    <div className="vp-hist">
+                      {[...sess.bids].reverse().slice(0, 5).map((b, i) => (
+                        <div key={`${b.teamName}-${b.amount}-${i}`} className={`vp-hist-row${i === 0 ? ' top' : ''}`}>
+                          <span>{b.teamName}</span><span>{formatCurrency(b.amount)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {nums.length > 0 && (
                   <div>
                     <div className="vp-sec">Career record</div>
                     <div className="vp-numbers">
                       {nums.map(n => <div key={n.label} className="vp-num"><b style={{ color: n.color }}>{n.val}</b><span>{n.label}</span></div>)}
-                    </div>
-                  </div>
-                )}
-                {sess.bids?.length > 0 && (
-                  <div>
-                    <div className="vp-sec">Bid history</div>
-                    <div className="vp-chips">
-                      {[...sess.bids].reverse().slice(0, 7).map((b, i) => (
-                        <span key={i} className={`vp-chip${i === 0 ? ' top' : ''}`}>{b.teamName}: {formatCurrency(b.amount)}</span>
-                      ))}
                     </div>
                   </div>
                 )}
