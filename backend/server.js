@@ -17,6 +17,7 @@ mongoose.connect(process.env.MONGO_URI)
   .then(() => console.log('✅ MongoDB connected'))
   .catch(err => console.error('❌ MongoDB error:', err));
 
+app.use('/api/sponsors', require('./routes/sponsors'));
 app.use('/api/auth',    require('./routes/auth'));
 app.use('/api/events',  require('./routes/events'));
 app.use('/api/players', require('./routes/players'));
