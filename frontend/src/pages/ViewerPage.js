@@ -162,8 +162,6 @@ const CSS = `
 .ov-ring .bg{stroke:#e3e9f7}
 .ov-ring .fg{stroke:var(--orange);stroke-linecap:round;transition:stroke-dashoffset .2s linear}
 .ov-ring-n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--disp);font-style:italic;font-weight:800;font-size:clamp(1.9rem,3.4vw,3.4rem);color:var(--navy)}
-.ov-bar{position:absolute!important;left:0;right:0;bottom:0;height:6px;background:#dbe3f3;z-index:5!important}
-.ov-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--navy),var(--blue),var(--orange));animation:barDown 6s linear forwards}
 .res-title{font-family:var(--disp);font-style:italic;font-weight:800;line-height:.88;letter-spacing:.01em;font-size:clamp(4.6rem,12vw,13rem);background:linear-gradient(180deg,var(--navy) 30%,var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent;animation:rvSlam .8s cubic-bezier(.22,1,.36,1) .9s both}
 .ov-res.unsold .res-title{background:linear-gradient(180deg,#7f1020 30%,#c81e3a);-webkit-background-clip:text;background-clip:text}
 .res-to{font-size:clamp(14px,1.6vw,22px);color:#5b6b91;font-weight:600}
@@ -454,15 +452,28 @@ const CSS = `
 .ov-line{background:linear-gradient(90deg,var(--orange),var(--gold),var(--orange));background-size:200% 100%;animation:lineGrow .9s cubic-bezier(.22,1,.36,1) .95s both,lineFlow 3s linear infinite}
 .ov-num{animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,numGlow 4s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 2.2s)}
 .ov-base{animation:rvSk8 .8s cubic-bezier(.22,1,.36,1) both,pulseSk8 3s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 2.6s)}
-.rs-badge,.sp-tier{animation:rvSk10 .8s cubic-bezier(.22,1,.36,1) both,pulseSk10 3s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .6s),calc(var(--d,0s) + 2.8s)}
 .res-title{animation:rvSlam .8s cubic-bezier(.22,1,.36,1) .9s both,titleGlow 3.2s ease-in-out 2s infinite}
 .res-price{border-bottom:0;padding-bottom:12px;background:linear-gradient(90deg,var(--gold),#fff1b8,var(--gold)) 0 100%/200% 6px repeat-x;animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,priceFlow 2.6s linear infinite;animation-delay:calc(var(--d,0s) + .5s),0s}
 .ov-res.unsold .res-price{background-image:linear-gradient(90deg,#c81e3a,#ff9aa8,#c81e3a)}
 .lg-h::before,.lg-h::after{background:linear-gradient(90deg,transparent,var(--orange),var(--gold),var(--orange),transparent);background-size:200% 100%;animation:lineFlow 3s linear infinite}
 
-/* NO animation on any photo or logo */
-.ov-photo img,.rs-photo img,.rs-photo .mono,.sp-card img,.sp-card .mono,.mini .lg,.mini img,.bn img,.vp-photo img,.vp-pop-img img,.vp-tlogo img{animation:none!important}
-.rs-photo.rv,.sp-card.rv,.mini.rv,.rv:has(.bn){animation:none}
+/* images: standard one-time entrance only (no loops) */
+@keyframes imgIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.ov-photo img{animation:phRise 1s cubic-bezier(.22,1,.36,1) .8s both}
+.vp-photo img,.vp-pop-img img{animation:phRise .8s cubic-bezier(.22,1,.36,1) both}
+.rs-photo img,.rs-photo .mono{animation:imgIn .8s cubic-bezier(.22,1,.36,1) both}
+.sp-card img,.sp-card .mono,.mini img,.bn img{animation:imgIn .8s cubic-bezier(.22,1,.36,1) .15s both}
+
+/* "Title partner" / "Official partner" / SOLD badge: slide in once, no pulsing */
+.rs-badge,.sp-tier{animation:rvSk10 .8s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--d,0s) + .6s)}
+
+/* diagonal colour bars: same sweep-in as before, then they keep gliding slowly in a loop */
+@keyframes stLoop{from{transform:translateX(0) skewX(-18deg);opacity:.2}to{transform:translateX(560%) skewX(-18deg);opacity:.2}}
+.st i{animation:stSweep 1.15s cubic-bezier(.7,0,.25,1) both,stLoop 14s linear 2s infinite none}
+.st i:nth-child(1){animation-delay:0s,2s}
+.st i:nth-child(2){animation-delay:.07s,3.4s}
+.st i:nth-child(3){animation-delay:.14s,4.8s}
+.st i:nth-child(4){animation-delay:.21s,6.2s}
 
 /* ── tablet ── */
 @media (max-width:1100px){
@@ -654,7 +665,6 @@ function IntroOverlay({ player, seconds, onDone }) {
         </div>
         <span>Bidding opens in</span>
       </div>
-      <div className="ov-bar"><i style={{ animationDuration: `${seconds}s` }} /></div>
     </div>
   );
 }
@@ -708,7 +718,6 @@ function ResultOverlay({ popup, onDismiss }) {
           </>
         )}
       </div>
-      <div className="ov-bar"><i style={{ animationDuration: `${RESULT_MS / 1000}s` }} /></div>
     </div>
   );
 }
