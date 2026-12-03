@@ -405,10 +405,6 @@ const CSS = `
 @keyframes priceFlow{to{background-position:200% 100%}}
 @keyframes spinRing{to{transform:rotate(360deg)}}
 @keyframes blobOrbit{0%{transform:translate(0,0) scale(1)}50%{transform:translate(24%,16%) scale(1.2)}100%{transform:translate(6%,-18%) scale(.95)}}
-@keyframes flowE1{from{transform:translateX(0)}to{transform:translateX(2.6vw)}}
-@keyframes flowE2{from{transform:translateX(0)}to{transform:translateX(-2vw)}}
-@keyframes flowMain{from{transform:translateX(0)}to{transform:translateX(1.4vw)}}
-@keyframes gradFlow{from{background-position:0 0}to{background-position:0 100%}}
 @keyframes haloPulse{0%,100%{opacity:.6;transform:translateX(-50%) scale(1)}50%{opacity:.95;transform:translateX(-50%) scale(1.07)}}
 @keyframes glowPulse{50%{opacity:.55;transform:scale(1.1)}}
 @keyframes fsbDrift{to{transform:translateX(6%)}}
@@ -431,11 +427,12 @@ const CSS = `
 .vp-hero::after{inset:0 -60px;animation:hatchC 5.2s linear infinite}
 .art-l.main::after{inset:0 -60px;background:repeating-linear-gradient(115deg,rgba(255,255,255,.08) 0 2px,transparent 2px 22px);animation:hatchD 3.8s linear infinite}
 
-/* angled blocks: same slide-in as before, then they keep flowing slowly forever */
-.art-l.e1,.art-l.e2,.art-l.main{left:-3vw}
-.art-l.e1{animation:artLeft 1s cubic-bezier(.22,1,.36,1) .58s both,flowE1 6s ease-in-out 1.8s infinite alternate}
-.art-l.e2{animation:artLeft 1s cubic-bezier(.22,1,.36,1) .52s both,flowE2 7.5s ease-in-out 1.8s infinite alternate}
-.art-l.main{background:linear-gradient(160deg,var(--p1,#0b1b4d),var(--p2,#17307f),var(--p1,#0b1b4d));background-size:100% 220%;animation:artLeft 1s cubic-bezier(.22,1,.36,1) .45s both,flowMain 9s ease-in-out 1.8s infinite alternate,gradFlow 12s ease-in-out 1s infinite alternate}
+/* angled blocks keep their original slide-in; inside the navy panel the blue, gold and orange
+   diagonal bars then glide slowly forward (left to right) in a seamless loop */
+@keyframes barsFlow{to{transform:translateX(264.9px)}}
+.art-l.main::before{content:"";position:absolute;top:0;bottom:0;left:-300px;right:-300px;pointer-events:none;
+  background:repeating-linear-gradient(115deg,transparent 0 120px,rgba(30,91,216,.55) 120px 168px,rgba(255,184,28,.95) 168px 186px,rgba(245,130,32,.95) 186px 200px,transparent 200px 240px);
+  animation:barsFlow 16s linear infinite}
 .art-blob{display:block;position:absolute;left:8%;top:18%;width:58%;height:64%;border-radius:50%;background:radial-gradient(closest-side,rgba(110,165,255,.55),transparent);animation:blobOrbit 10s ease-in-out infinite alternate}
 
 /* fullscreen dark backdrop keeps drifting */
@@ -451,7 +448,7 @@ const CSS = `
 /* text accents that keep flowing */
 .ov-line{background:linear-gradient(90deg,var(--orange),var(--gold),var(--orange));background-size:200% 100%;animation:lineGrow .9s cubic-bezier(.22,1,.36,1) .95s both,lineFlow 3s linear infinite}
 .ov-num{animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,numGlow 4s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 2.2s)}
-.ov-base{animation:rvSk8 .8s cubic-bezier(.22,1,.36,1) both,pulseSk8 3s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 2.6s)}
+.ov-base{animation:rvSk8 .8s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--d,0s) + .5s)}
 .res-title{animation:rvSlam .8s cubic-bezier(.22,1,.36,1) .9s both,titleGlow 3.2s ease-in-out 2s infinite}
 .res-price{border-bottom:0;padding-bottom:12px;background:linear-gradient(90deg,var(--gold),#fff1b8,var(--gold)) 0 100%/200% 6px repeat-x;animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,priceFlow 2.6s linear infinite;animation-delay:calc(var(--d,0s) + .5s),0s}
 .ov-res.unsold .res-price{background-image:linear-gradient(90deg,#c81e3a,#ff9aa8,#c81e3a)}
@@ -466,14 +463,6 @@ const CSS = `
 
 /* "Title partner" / "Official partner" / SOLD badge: slide in once, no pulsing */
 .rs-badge,.sp-tier{animation:rvSk10 .8s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--d,0s) + .6s)}
-
-/* diagonal colour bars: same sweep-in as before, then they keep gliding slowly in a loop */
-@keyframes stLoop{from{transform:translateX(0) skewX(-18deg);opacity:.2}to{transform:translateX(560%) skewX(-18deg);opacity:.2}}
-.st i{animation:stSweep 1.15s cubic-bezier(.7,0,.25,1) both,stLoop 14s linear 2s infinite none}
-.st i:nth-child(1){animation-delay:0s,2s}
-.st i:nth-child(2){animation-delay:.07s,3.4s}
-.st i:nth-child(3){animation-delay:.14s,4.8s}
-.st i:nth-child(4){animation-delay:.21s,6.2s}
 
 /* ── tablet ── */
 @media (max-width:1100px){
@@ -513,7 +502,7 @@ const CSS = `
   .rs-photo{max-height:26vh}
   .deck{padding:20px 14px 24px}
   .idle-pill{top:10px;right:10px}
-  .ov .art-l{width:calc(100% + 8vw)!important;bottom:auto;clip-path:polygon(0 0,100% 0,100% 88%,0 100%)}
+  .ov .art-l{width:100%!important;bottom:auto;clip-path:polygon(0 0,100% 0,100% 88%,0 100%)}
   .ov .art-l.e1{height:44%}.ov .art-l.e2{height:42%}.ov .art-l.main{height:40%}
   .vp-teams-btn{display:inline-flex}
   .vp-modal{display:block;padding:10px}
