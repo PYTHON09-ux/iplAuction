@@ -410,10 +410,7 @@ const CSS = `
 @keyframes hatchA{to{transform:translateX(26.5px)}}
 @keyframes hatchB{to{transform:translateX(28.7px)}}
 @keyframes hatchC{to{transform:translateX(39.7px)}}
-@keyframes stLoop{0%{transform:translateX(0) skewX(-18deg)}19%,100%{transform:translateX(560%) skewX(-18deg)}}
-@keyframes shineLoop{0%{transform:translateX(-160%)}55%,100%{transform:translateX(480%)}}
 @keyframes haloPulse{0%,100%{opacity:.6;transform:translateX(-50%) scale(1)}50%{opacity:.95;transform:translateX(-50%) scale(1.07)}}
-@keyframes numGlow{0%,100%{box-shadow:0 8px 22px rgba(11,27,77,.09);transform:none}50%{box-shadow:0 14px 30px color-mix(in srgb,var(--sc,#1e5bd8) 40%,transparent);transform:translateY(-3px)}}
 @keyframes titleGlow{0%,100%{filter:drop-shadow(0 6px 14px transparent)}50%{filter:drop-shadow(0 8px 26px color-mix(in srgb,var(--ac,#1e5bd8) 55%,transparent))}}
 @keyframes floaty{50%{transform:translateY(-7px)}}
 @keyframes glowPulse{50%{opacity:.55;transform:scale(1.1)}}
@@ -423,15 +420,59 @@ const CSS = `
 .vp-hero::after{inset:0 -60px;animation:hatchC 2.6s linear infinite}
 .fsb-glow{animation:glowPulse 6s ease-in-out infinite}
 .fsb-a{animation:fsbDrift 12s ease-in-out infinite alternate}
-.art-l.main::before{content:"";position:absolute;top:0;bottom:0;left:0;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);animation:shineLoop 5s ease-in-out infinite}
-.ov .st i{animation-name:stLoop;animation-duration:6s;animation-iteration-count:infinite}
 .ov-halo{animation:haloPulse 4s ease-in-out infinite}
 .ov-num{animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,numGlow 5s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 3s)}
 .res-title{animation:rvSlam .8s cubic-bezier(.22,1,.36,1) .9s both,titleGlow 3.2s ease-in-out 2s infinite}
 .sp-card{position:relative;overflow:hidden}
-.sp-card::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;background:linear-gradient(100deg,transparent,rgba(245,130,32,.2),transparent);animation:shineLoop 4.5s ease-in-out infinite}
 .sp-card img,.sp-card .mono{position:relative;z-index:1;animation:floaty 4.5s ease-in-out infinite}
 .mini .lg{animation:floaty 5s ease-in-out infinite;animation-delay:var(--d,0s)}
+
+/* ── everything moves: continuous loops, no dead time, no sweeping rays ── */
+@keyframes ribBg{to{background-position:88.3px 0}}
+@keyframes lineFlow{to{background-position:200% 0}}
+@keyframes priceFlow{to{background-position:200% 100%}}
+@keyframes spinRing{to{transform:rotate(360deg)}}
+@keyframes hatchD{to{transform:translateX(24.3px)}}
+@keyframes blobOrbit{0%{transform:translate(0,0) scale(1)}50%{transform:translate(24%,16%) scale(1.2)}100%{transform:translate(6%,-18%) scale(.95)}}
+@keyframes edgeSway{from{transform:translateX(0)}to{transform:translateX(16px)}}
+@keyframes phFloat{from{transform:translateY(0) scale(1)}to{transform:translateY(-16px) scale(1.04)}}
+@keyframes bob{50%{transform:translateY(-9px)}}
+@keyframes numGlow{0%,100%{box-shadow:0 8px 22px rgba(11,27,77,.09);transform:none}50%{box-shadow:0 16px 32px color-mix(in srgb,var(--sc,#1e5bd8) 42%,transparent);transform:translateY(-7px)}}
+@keyframes rvSk8{from{opacity:0;transform:translateY(26px) skewX(-8deg)}to{opacity:1;transform:skewX(-8deg)}}
+@keyframes rvSk10{from{opacity:0;transform:translateY(26px) skewX(-10deg)}to{opacity:1;transform:skewX(-10deg)}}
+@keyframes pulseSk8{0%,100%{transform:skewX(-8deg) scale(1)}50%{transform:skewX(-8deg) scale(1.06)}}
+@keyframes pulseSk10{0%,100%{transform:skewX(-10deg) scale(1)}50%{transform:skewX(-10deg) scale(1.08)}}
+.vp{--rib:repeating-linear-gradient(115deg,#0b1b4d 0 20px,#1e5bd8 20px 40px,#f58220 40px 60px,#ffb81c 60px 80px)}
+/* colour ribbons that keep scrolling */
+.art-top{height:8px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite}
+.art-bot{left:0;right:0;bottom:0;height:8px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite reverse}
+.fsb-bar{height:8px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite}
+.vp-hero::before{height:6px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite}
+.fs-top::after{height:4px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite}
+/* angled edge stripes sway, panel texture drifts, light blob orbits */
+.art-l.e1{animation:artLeft 1s cubic-bezier(.22,1,.36,1) .58s both,edgeSway 3.6s ease-in-out 1.7s infinite alternate}
+.art-l.e2{animation:artLeft 1s cubic-bezier(.22,1,.36,1) .52s both,edgeSway 3s ease-in-out 1.6s infinite alternate-reverse}
+.art-l.main::after{inset:0 -60px;background:repeating-linear-gradient(115deg,rgba(255,255,255,.08) 0 2px,transparent 2px 22px);animation:hatchD 1.9s linear infinite}
+.art-blob{display:block;position:absolute;left:8%;top:18%;width:58%;height:64%;border-radius:50%;background:radial-gradient(closest-side,rgba(110,165,255,.55),transparent);animation:blobOrbit 8s ease-in-out infinite alternate}
+/* rings turning around the player, photo floating */
+.ov-orbitbox{position:absolute!important;z-index:1!important;left:50%;bottom:6%;width:min(82%,64vh);aspect-ratio:1;transform:translateX(-50%)}
+.ov-orbit{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 40%,var(--orange) 72%,var(--gold) 88%,transparent 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));animation:spinRing 6s linear infinite}
+.ov-orbit.b{inset:9%;background:conic-gradient(from 180deg,transparent 0 45%,#7fb0ff 75%,#fff 90%,transparent 100%);animation-duration:9s;animation-direction:reverse}
+.ov-photo img{animation:phRise 1s cubic-bezier(.22,1,.36,1) .8s both,phFloat 4s ease-in-out 1.8s infinite alternate}
+.ov-halo{animation:haloPulse 3.2s ease-in-out infinite}
+.rs-photo img,.rs-photo .mono{animation:bob 4s ease-in-out infinite}
+/* text accents that keep flowing */
+.ov-line{background:linear-gradient(90deg,var(--orange),var(--gold),var(--orange));background-size:200% 100%;animation:lineGrow .9s cubic-bezier(.22,1,.36,1) .95s both,lineFlow 2.4s linear infinite}
+.ov-num{animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,numGlow 3.4s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 2.2s)}
+.ov-base{animation:rvSk8 .8s cubic-bezier(.22,1,.36,1) both,pulseSk8 2.6s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 2.6s)}
+.rs-badge,.sp-tier{animation:rvSk10 .8s cubic-bezier(.22,1,.36,1) both,pulseSk10 2.6s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .6s),calc(var(--d,0s) + 2.8s)}
+.res-price{border-bottom:0;padding-bottom:12px;background:linear-gradient(90deg,var(--gold),#fff1b8,var(--gold)) 0 100%/200% 6px repeat-x;animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,priceFlow 2.2s linear infinite;animation-delay:calc(var(--d,0s) + .5s),0s}
+.ov-res.unsold .res-price{background-image:linear-gradient(90deg,#c81e3a,#ff9aa8,#c81e3a)}
+.lg-h::before,.lg-h::after{background:linear-gradient(90deg,transparent,var(--orange),var(--gold),var(--orange),transparent);background-size:200% 100%;animation:lineFlow 3s linear infinite}
+.sp-card{border-top:1px solid #d9e2f4}
+.sp-card::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;z-index:2;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite}
+.mini{position:relative;overflow:hidden;border-top:1px solid #d9e2f4}
+.mini::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3s linear infinite}
 
 /* ── tablet ── */
 @media (max-width:1100px){
@@ -523,8 +564,8 @@ const Stinger = () => <div className="st" aria-hidden="true"><i /><i /><i /><i /
 /* white stage with an angled navy block on the left */
 const OverlayArt = () => (
   <div className="art" aria-hidden="true">
-    <i className="art-hatch" /><i className="art-top" />
-    <i className="art-l e1" /><i className="art-l e2" /><i className="art-l main" />
+    <i className="art-hatch" /><i className="art-top" /><i className="art-bot" />
+    <i className="art-l e1" /><i className="art-l e2" /><i className="art-l main"><b className="art-blob" /></i>
   </div>
 );
 
@@ -594,6 +635,7 @@ function IntroOverlay({ player, seconds, onDone }) {
     <div className="ov ov-intro" style={{ '--ac': '#1e5bd8', '--dur': `${seconds}s` }}>
       <OverlayArt /><Stinger />
       <div className="ov-photo">
+        <div className="ov-orbitbox"><i className="ov-orbit" /><i className="ov-orbit b" /></div>
         <i className="ov-halo" />
         <PlayerPhoto player={player} color="#ffffff" />
       </div>
@@ -647,6 +689,7 @@ function ResultOverlay({ popup, onDismiss }) {
     <div className={`ov ov-res ${sold ? 'sold' : 'unsold'}`} ref={ref} onClick={onDismiss} style={{ ...vars, '--dur': `${RESULT_MS / 1000}s` }}>
       <OverlayArt /><Stinger />
       <div className="ov-photo">
+        <div className="ov-orbitbox"><i className="ov-orbit" /><i className="ov-orbit b" /></div>
         <i className="ov-halo" />
         <PlayerPhoto player={player} color="#ffffff" />
       </div>
@@ -866,8 +909,8 @@ function IdleStage({ event, sponsors, last, fullscreen }) {
   return (
     <div className={`vp-idle${split ? ' split' : ''}`} style={vars}>
       <div className="art" aria-hidden="true">
-        <i className="art-hatch" /><i className="art-top" />
-        {split && <><i className="art-l e1" /><i className="art-l e2" /><i className="art-l main" /></>}
+        <i className="art-hatch" /><i className="art-top" /><i className="art-bot" />
+        {split && <><i className="art-l e1" /><i className="art-l e2" /><i className="art-l main"><b className="art-blob" /></i></>}
       </div>
       <div className="idle-pill"><span className="dot" />Next player coming up shortly</div>
       {split && <ResultSide last={last} />}
