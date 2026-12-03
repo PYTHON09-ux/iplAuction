@@ -19,6 +19,7 @@ function spawnConfetti(container) {
   }
 }
 
+const dv = t => (/[\u0900-\u097F]/.test(t || '') ? ' dv' : '');
 const initials = (n = '') => n.split(' ').map(w => w[0]).filter(Boolean).join('').slice(0, 2).toUpperCase();
 
 const ICONS = {
@@ -59,10 +60,10 @@ const CINEMA_NEEDS_POPOUT = true;
 /* ───────────────────────── styles ───────────────────────── */
 
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@500;600;700;800&display=swap');
 .vp,.vp *,.vp *::before,.vp *::after{box-sizing:border-box}
 .vp{
-  --disp:'Barlow Condensed','Arial Narrow',sans-serif;--body:'Inter',system-ui,sans-serif;
+  --disp:'Barlow Condensed','Noto Sans Devanagari','Nirmala UI','Mangal','Arial Narrow',sans-serif;--body:'Inter','Noto Sans Devanagari','Nirmala UI',system-ui,sans-serif;
   --r:16px;--r-sm:10px;--sab:env(safe-area-inset-bottom,0px);--sat:env(safe-area-inset-top,0px);
   --navy:#0b1b4d;--blue:#1e5bd8;--orange:#f58220;--gold:#ffb81c;
   --bg:#060d24;--surface:#0d1a40;--surface2:#142456;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.18);
@@ -96,7 +97,7 @@ const CSS = `
 @keyframes stSweep{from{transform:translateX(0) skewX(-18deg)}to{transform:translateX(560%) skewX(-18deg)}}
 @keyframes artLeft{from{transform:translateX(-105%)}to{transform:none}}
 @keyframes rvUp{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
-@keyframes rvMask{from{clip-path:inset(0 100% 0 0);opacity:.2}to{clip-path:inset(0 -2% 0 0);opacity:1}}
+@keyframes rvMask{from{clip-path:inset(-45% 100% -45% 0);opacity:.2}to{clip-path:inset(-45% -6% -45% 0);opacity:1}}
 @keyframes rvSlam{0%{opacity:0;transform:scale(1.5);filter:blur(10px)}60%{opacity:1;filter:blur(0)}100%{transform:none;filter:none;opacity:1}}
 @keyframes lineGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes phRise{from{opacity:0;transform:translateY(7%) scale(.97)}to{opacity:1;transform:none}}
@@ -136,13 +137,13 @@ const CSS = `
 .fsb-bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--navy),var(--blue),var(--orange),var(--gold))}
 
 /* ── cinematic overlays (white) ── */
-.ov{--navy:#0b1b4d;--blue:#1e5bd8;--orange:#f58220;--gold:#ffb81c;position:fixed;inset:0;z-index:9500;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);color:var(--navy);overflow:hidden;background:#fff;animation:ovIn .5s ease both,ovOut .6s ease calc(var(--dur,6s) - .6s) forwards}
+.ov{--navy:#0b1b4d;--blue:#1e5bd8;--orange:#f58220;--gold:#ffb81c;position:absolute;inset:0;z-index:40;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);color:var(--navy);overflow:hidden;background:#fff;animation:ovIn .5s ease both,ovOut .6s ease calc(var(--dur,6s) - .6s) forwards}
 .ov>*{position:relative;z-index:2}
 .ov>.art{position:absolute;z-index:0}
 .ov>.st{position:absolute;z-index:1}
 .ov .rv{animation-delay:calc(var(--d,0s) + .5s)}
 .ov-photo{display:flex;align-items:flex-end;justify-content:center;min-height:0}
-.ov-photo img{width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 20px 34px rgba(0,0,0,.5));animation:phRise 1s cubic-bezier(.22,1,.36,1) .8s both,phKen var(--dur,12s) ease-out .9s both;transform-origin:center bottom}
+.ov-photo img{width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 20px 34px rgba(0,0,0,.5));animation:phRise 1s cubic-bezier(.22,1,.36,1) .8s both,phKen 9s ease-in-out 1.8s infinite alternate;transform-origin:center bottom}
 .ov-photo .vp-photo-bg{display:none}
 .ov-photo .vp-photo-fb{font-size:clamp(7rem,18vw,16rem);opacity:.35;color:#fff}
 .ov-halo{position:absolute!important;z-index:1!important;left:50%;bottom:4%;width:min(92%,72vh);aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(160,195,255,.55),transparent 62%);opacity:.7}
@@ -198,10 +199,8 @@ const CSS = `
 .vp-hero.compact{min-height:0;padding:10px 18px;gap:16px}
 .vp-hero-bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(36px) saturate(1.3);opacity:.4;transform:scale(1.2)}
 .vp-hero::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.045) 0 3px,transparent 3px 36px);pointer-events:none}
-.vp-hero-banner{position:relative;z-index:1;flex:0 1 48%;align-self:stretch;display:flex;align-items:center;justify-content:center;min-width:0}
-.vp-hero-banner img{max-width:100%;max-height:clamp(140px,25vh,290px);object-fit:contain;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.vp-hero-banner{position:relative;z-index:1;flex:0 1 54%;align-self:stretch;display:flex;align-items:center;justify-content:center;min-width:0}
 .vp-hero.compact .vp-hero-banner{flex:0 0 auto;align-self:auto}
-.vp-hero.compact .vp-hero-banner img{max-height:68px;max-width:220px;border-radius:8px}
 .vp-hero-text{position:relative;z-index:1;min-width:0;flex:1}
 .vp-hero-name{font-family:var(--disp);font-weight:800;line-height:.95;font-size:clamp(2.4rem,6vw,6.2rem);text-shadow:0 4px 24px rgba(0,0,0,.4)}
 .vp-hero.compact .vp-hero-name{font-size:clamp(1.5rem,2.8vw,2.6rem)}
@@ -223,7 +222,6 @@ const CSS = `
 .deck{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;padding:clamp(48px,7vh,80px) clamp(16px,3vw,40px) clamp(16px,3vh,40px);min-height:0;overflow:hidden}
 .deck>.st{z-index:1}
 .deck-in{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2vh,24px);width:100%;max-height:100%}
-.lg-banner{max-height:clamp(90px,24vh,260px);max-width:72%;object-fit:contain;border-radius:12px;box-shadow:0 16px 44px rgba(11,27,77,.24)}
 .lg-name{font-family:var(--disp);font-style:italic;font-weight:800;line-height:.95;color:var(--navy);font-size:clamp(2.4rem,6vw,6.4rem)}
 .lg-meta{color:#5b6b91;font-size:clamp(13px,1.4vw,20px);font-weight:500}
 .lg-h{display:flex;align-items:center;gap:14px;width:100%;max-width:900px;font-size:clamp(12px,1.25vw,17px);font-weight:700;color:var(--navy)}
@@ -344,10 +342,10 @@ const CSS = `
 .vp-empty{padding:30px 0;text-align:center;color:var(--faint);font-size:13px}
 
 /* ── modal result (normal mode) ── */
-.vp-modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--scrim);animation:vpFade .2s ease;overflow:hidden}
-.vp-pop{position:relative;z-index:2;width:100%;max-width:460px;background:var(--surface);border:1px solid var(--line2);border-radius:22px;overflow:hidden;box-shadow:var(--shadow);animation:vpPop .3s cubic-bezier(.22,1,.36,1)}
+.vp-modal{position:absolute;inset:0;z-index:30;display:flex;padding:14px;background:var(--scrim);animation:vpFade .2s ease;overflow:auto;border-radius:var(--r)}
+.vp-pop{position:relative;z-index:2;width:100%;max-width:460px;margin:auto;background:var(--surface);border:1px solid var(--line2);border-radius:22px;overflow:hidden;box-shadow:var(--shadow);animation:vpPop .3s cubic-bezier(.22,1,.36,1)}
 .vp-pop-bar{height:4px}.vp-pop.sold .vp-pop-bar{background:var(--ok)}.vp-pop.unsold .vp-pop-bar{background:var(--bad)}
-.vp-pop-img{position:relative;height:clamp(150px,28vh,250px);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;background:var(--surface2)}
+.vp-pop-img{position:relative;height:clamp(110px,22vh,230px);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;background:var(--surface2)}
 .vp-pop-img img{position:relative;height:100%;width:100%;object-fit:contain;object-position:bottom}
 .vp-pop.unsold .vp-pop-img{filter:grayscale(.8)}
 .vp-pop-body{padding:16px 22px calc(20px + var(--sab));text-align:center}
@@ -378,7 +376,6 @@ const CSS = `
 .vp.fs,.vp.fs[data-theme=light]{--bg:#070b18;--surface:#111a2e;--surface2:#18233b;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.2);--text:#eaf0fb;--muted:#b3c0da;--faint:#7d8ba8;--ok:#34d399;--ok-bg:rgba(52,211,153,.14);--ok-line:rgba(52,211,153,.4);--bad:#f87171;--bad-bg:rgba(248,113,113,.14);--bad-line:rgba(248,113,113,.38);--warn:#fbbf24;--warn-bg:rgba(251,191,36,.14);--bid:#fbbf24;color-scheme:dark}
 .fs-top{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(14px + var(--sat)) 24px 12px;flex-shrink:0}
 .fs-brand{display:flex;align-items:center;gap:16px;min-width:0}
-.fs-brand img{height:clamp(44px,7vh,76px);max-width:22vw;object-fit:contain;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .fs-top::after{content:"";position:absolute;left:24px;right:24px;bottom:0;height:3px;background:linear-gradient(90deg,var(--blue),var(--orange),var(--gold));border-radius:2px}
 .fs-name{font-family:var(--disp);font-style:italic;font-weight:800;line-height:1;font-size:clamp(1.6rem,3vw,3rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fs-sub{font-size:clamp(12px,1.1vw,15px);color:var(--muted);margin-top:3px}
@@ -401,6 +398,41 @@ const CSS = `
 .vp-hero{background:linear-gradient(120deg,#07102f,#0f2c7a 62%,#1b3fa8)}
 .vp-tab.on{box-shadow:inset 0 -2px 0 var(--orange)}
 
+.bn{display:block;flex:none;max-width:100%;aspect-ratio:var(--ar,2);width:min(var(--mw,100%),calc(var(--mh,120px) * var(--ar,2)))}
+.bn img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))}
+
+/* ── Marathi-safe headings: room above and below tall Devanagari glyphs ── */
+.vp-name,.ov-name,.rs-name,.lg-name,.sp-nm,.vp-hero-name,.fs-name,.vp-pop h3,.vp-bidder b,.rs-team b,.res-team span,.vp-team-name{line-height:1.14;padding-block:.05em}
+.vp-hist-row span:first-child{padding-block:.1em}
+.dv{font-style:normal!important;line-height:1.4!important;font-weight:700}
+
+/* ── continuous loops ── */
+@keyframes hatchA{to{transform:translateX(26.5px)}}
+@keyframes hatchB{to{transform:translateX(28.7px)}}
+@keyframes hatchC{to{transform:translateX(39.7px)}}
+@keyframes stLoop{0%{transform:translateX(0) skewX(-18deg)}19%,100%{transform:translateX(560%) skewX(-18deg)}}
+@keyframes shineLoop{0%{transform:translateX(-160%)}55%,100%{transform:translateX(480%)}}
+@keyframes haloPulse{0%,100%{opacity:.6;transform:translateX(-50%) scale(1)}50%{opacity:.95;transform:translateX(-50%) scale(1.07)}}
+@keyframes numGlow{0%,100%{box-shadow:0 8px 22px rgba(11,27,77,.09);transform:none}50%{box-shadow:0 14px 30px color-mix(in srgb,var(--sc,#1e5bd8) 40%,transparent);transform:translateY(-3px)}}
+@keyframes titleGlow{0%,100%{filter:drop-shadow(0 6px 14px transparent)}50%{filter:drop-shadow(0 8px 26px color-mix(in srgb,var(--ac,#1e5bd8) 55%,transparent))}}
+@keyframes floaty{50%{transform:translateY(-7px)}}
+@keyframes glowPulse{50%{opacity:.55;transform:scale(1.1)}}
+@keyframes fsbDrift{to{transform:translateX(4%)}}
+.art-hatch{left:-60px;right:-60px;top:0;bottom:0;animation:hatchA 1.8s linear infinite}
+.fsb-hatch{left:-60px;right:-60px;animation:hatchB 2.2s linear infinite}
+.vp-hero::after{inset:0 -60px;animation:hatchC 2.6s linear infinite}
+.fsb-glow{animation:glowPulse 6s ease-in-out infinite}
+.fsb-a{animation:fsbDrift 12s ease-in-out infinite alternate}
+.art-l.main::before{content:"";position:absolute;top:0;bottom:0;left:0;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);animation:shineLoop 5s ease-in-out infinite}
+.ov .st i{animation-name:stLoop;animation-duration:6s;animation-iteration-count:infinite}
+.ov-halo{animation:haloPulse 4s ease-in-out infinite}
+.ov-num{animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,numGlow 5s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 3s)}
+.res-title{animation:rvSlam .8s cubic-bezier(.22,1,.36,1) .9s both,titleGlow 3.2s ease-in-out 2s infinite}
+.sp-card{position:relative;overflow:hidden}
+.sp-card::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;background:linear-gradient(100deg,transparent,rgba(245,130,32,.2),transparent);animation:shineLoop 4.5s ease-in-out infinite}
+.sp-card img,.sp-card .mono{position:relative;z-index:1;animation:floaty 4.5s ease-in-out infinite}
+.mini .lg{animation:floaty 5s ease-in-out infinite;animation-delay:var(--d,0s)}
+
 /* ── tablet ── */
 @media (max-width:1100px){
   .vp-main{grid-template-columns:minmax(0,1fr) 300px}
@@ -414,11 +446,9 @@ const CSS = `
   .vp-clock,.vp-hide-m{display:none}
   .vp-hero{flex-direction:column;text-align:center;margin:10px 12px 8px;min-height:0;gap:10px;padding:14px}
   .vp-hero-banner{flex:none;width:100%}
-  .vp-hero-banner img{max-height:20vh}
   .vp-hero-name{font-size:clamp(1.9rem,9vw,3rem)}
   .vp-hero.compact{flex-direction:row;text-align:left;padding:8px 12px;gap:12px}
   .vp-hero.compact .vp-hero-banner{width:auto}
-  .vp-hero.compact .vp-hero-banner img{max-height:46px;max-width:100px}
   .vp-hero.compact .vp-hero-name{font-size:1.3rem}
   .vp-hero.compact .vp-hero-meta{display:none}
   .vp-strip{padding:0 12px 8px;gap:6px}
@@ -444,6 +474,8 @@ const CSS = `
   .ov .art-l{width:100%!important;bottom:auto;clip-path:polygon(0 0,100% 0,100% 88%,0 100%)}
   .ov .art-l.e1{height:44%}.ov .art-l.e2{height:42%}.ov .art-l.main{height:40%}
   .vp-teams-btn{display:inline-flex}
+  .vp-modal{display:block;padding:10px}
+  .vp-pop{position:sticky;top:calc(70px + var(--sat));margin:0 auto}
   .vp-foot{padding-bottom:calc(90px + var(--sab))}
   .ov{grid-template-columns:1fr;grid-template-rows:minmax(0,38%) minmax(0,62%)}
   .ov-body{padding:16px 20px;justify-content:flex-start;overflow:hidden}
@@ -462,12 +494,13 @@ const CSS = `
 
 function useInjectedStyles() {
   useEffect(() => {
-    const old = document.getElementById('vp-v7-styles');
+    const old = document.getElementById('vp-v8-styles');
     if (old) old.remove();
     const s = document.createElement('style');
-    s.id = 'vp-v7-styles';
+    s.id = 'vp-v8-styles';
     s.textContent = CSS;
     document.head.appendChild(s);
+    document.getElementById('vp-v7-styles')?.remove();
     document.getElementById('vp-v6-styles')?.remove();
     document.getElementById('vp-v5-styles')?.remove();
   }, []);
@@ -494,6 +527,16 @@ const OverlayArt = () => (
     <i className="art-l e1" /><i className="art-l e2" /><i className="art-l main" />
   </div>
 );
+
+/* shows the whole banner at its own proportions (never cropped) */
+function Banner({ src, alt = '', mh = '120px', mw = '100%' }) {
+  const [ar, setAr] = useState(2);
+  return (
+    <span className="bn" style={{ '--ar': ar, '--mh': mh, '--mw': mw }}>
+      <img src={src} alt={alt} onLoad={e => { const { naturalWidth: w, naturalHeight: h } = e.target; if (w && h) setAr(w / h); }} />
+    </span>
+  );
+}
 
 function PlayerPhoto({ player, color }) {
   return (
@@ -557,7 +600,7 @@ function IntroOverlay({ player, seconds, onDone }) {
       <div className="ov-body">
         <div className="ov-kick rv" style={{ '--d': '.2s' }}><span className="dot" />Next player on the block</div>
         <div className="rv" style={{ '--d': '.35s' }}><span className="ov-role">{player.role}</span></div>
-        <div className="ov-name">{player.name}</div>
+        <div className={`ov-name${dv(player.name)}`}>{player.name}</div>
         <i className="ov-line" />
         {details.length > 0 && <div className="ov-sub rv" style={{ '--d': '.9s' }}>{details.join(', ')}</div>}
         {nums.length > 0 && (
@@ -610,7 +653,7 @@ function ResultOverlay({ popup, onDismiss }) {
       <div className="ov-body">
         <div className="res-title">{sold ? 'SOLD' : 'UNSOLD'}</div>
         <i className="ov-line" />
-        <div className="ov-name sm">{player.name}</div>
+        <div className={`ov-name sm${dv(player.name)}`}>{player.name}</div>
         {sold ? (
           <>
             <div className="res-to rv" style={{ '--d': '1s' }}>sold to</div>
@@ -618,7 +661,7 @@ function ResultOverlay({ popup, onDismiss }) {
               <div className="vp-tlogo" style={{ background: team?.color || '#172038' }}>
                 {team?.logo ? <img src={team.logo} alt="" /> : team?.shortName}
               </div>
-              <span>{teamName}</span>
+              <span className={dv(teamName).trim()}>{teamName}</span>
             </div>
             <div className="res-lbl rv" style={{ '--d': '1.3s' }}>Final price</div>
             <div className="res-price rv" style={{ '--d': '1.35s' }}>{formatCurrency(price)}</div>
@@ -643,6 +686,7 @@ function ResultPopup({ popup, onDismiss }) {
   const sold = popup.type === 'sold';
   const { player, price, team, teamName } = popup;
   useEffect(() => { if (sold && ref.current) spawnConfetti(ref.current); }, [sold]);
+  useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, []);
   return (
     <div className="vp-modal" ref={ref} onClick={onDismiss} role="dialog" aria-modal="true">
       <div className={`vp-pop ${sold ? 'sold' : 'unsold'}`} onClick={e => e.stopPropagation()}>
@@ -650,7 +694,7 @@ function ResultPopup({ popup, onDismiss }) {
         <div className="vp-pop-img"><PlayerPhoto player={player} color={sold ? 'var(--ok)' : 'var(--bad)'} /></div>
         <div className="vp-pop-body">
           <div className="vp-verdict"><Icon name={sold ? 'check' : 'x'} size={14} />{sold ? 'Sold' : 'Unsold'}</div>
-          <h3>{player.name}</h3>
+          <h3 className={dv(player.name).trim()}>{player.name}</h3>
           <div className="vp-pop-meta">{[player.role, player.age && `Age ${player.age}`].filter(Boolean).join(', ')}</div>
           {sold ? (
             <>
@@ -717,8 +761,8 @@ function LeagueSlide({ event, sponsors, bare }) {
   const meta = [event.season && `Season ${event.season}`, event.description].filter(Boolean).join(', ');
   return (
     <div className="deck-in">
-      {!bare && event.logo && <img className="lg-banner rv" src={event.logo} alt="" />}
-      {!bare && <div className="lg-name rv" style={{ '--d': '.15s' }}>{event.name}</div>}
+      {!bare && event.logo && <div className="rv"><Banner src={event.logo} mh="clamp(100px,26vh,280px)" mw="78vw" /></div>}
+      {!bare && <div className={`lg-name rv${dv(event.name)}`} style={{ '--d': '.15s' }}>{event.name}</div>}
       {!bare && meta && <div className="lg-meta rv" style={{ '--d': '.25s' }}>{meta}</div>}
       {sponsors.length > 0 && (
         <>
@@ -736,7 +780,7 @@ function SponsorSlide({ s }) {
     <div className="deck-in">
       <div className="sp-tier rv" style={{ '--d': '.1s' }}>{TIER[s.tier] || 'Official Partner'}</div>
       <div className="sp-card rv" style={{ '--d': '.2s' }}>{src ? <img src={src} alt={s.name} /> : <Mono name={s.name} />}</div>
-      <div className="sp-nm rv" style={{ '--d': '.35s' }}>{s.name}</div>
+      <div className={`sp-nm rv${dv(s.name)}`} style={{ '--d': '.35s' }}>{s.name}</div>
     </div>
   );
 }
@@ -747,16 +791,16 @@ function Deck({ event, sponsors, lead }) {
     ...(lead === 'league' || (lead === 'partners' && sponsors.length) ? [{ t: 'lead' }] : []),
     ...sponsors.map(s => ({ t: 'sp', s })),
   ];
-  const [i, setI] = useState(0);
+  const [tick, setTick] = useState(0);
   const n = slides.length;
-  const idx = n ? i % n : 0;
+  const idx = n ? tick % n : 0;
   const cur = slides[idx];
   useEffect(() => {
-    if (n < 2) return;
+    if (!n) return;
     const ms = slides[idx].t === 'lead' ? 8000 : 5500;
-    const id = setTimeout(() => setI(x => (x + 1) % n), ms);
+    const id = setTimeout(() => setTick(x => x + 1), ms);   // cycles forever; a single slide simply replays
     return () => clearTimeout(id);
-  }, [idx, n]); // eslint-disable-line
+  }, [tick, n]); // eslint-disable-line
   if (!cur) {
     return (
       <div className="deck"><div className="idle-wait">
@@ -767,10 +811,10 @@ function Deck({ event, sponsors, lead }) {
   }
   return (
     <div className="deck">
-      <Stinger key={`st${idx}`} />
+      <Stinger key={`st${tick}`} />
       {cur.t === 'lead'
-        ? <LeagueSlide key={`s${idx}`} event={event} sponsors={sponsors} bare={lead === 'partners'} />
-        : <SponsorSlide key={`s${idx}`} s={cur.s} />}
+        ? <LeagueSlide key={`s${tick}`} event={event} sponsors={sponsors} bare={lead === 'partners'} />
+        : <SponsorSlide key={`s${tick}`} s={cur.s} />}
       {n > 1 && (
         <div className="deck-dots" style={{ position: 'absolute', bottom: 14, left: 0, right: 0, justifyContent: 'center', zIndex: 3 }}>
           {n <= 14 ? slides.map((_, k) => <i key={k} className={k === idx ? 'on' : ''} />) : <span>{idx + 1} / {n}</span>}
@@ -791,13 +835,13 @@ function ResultSide({ last }) {
       <div className="rs-photo rv" style={{ '--d': '.2s' }}>
         {last.player?.imageUrl ? <img src={last.player.imageUrl} alt="" /> : <Mono name={last.player?.name} />}
       </div>
-      <div className="rs-name rv" style={{ '--d': '.3s' }}>{last.player?.name}</div>
+      <div className={`rs-name rv${dv(last.player?.name)}`} style={{ '--d': '.3s' }}>{last.player?.name}</div>
       <div className={`rs-badge ${sold ? 'sold' : 'unsold'} rv`} style={{ '--d': '.4s' }}>{sold ? 'SOLD' : 'UNSOLD'}</div>
       {sold ? (
         <>
           <div className="rs-team rv" style={{ '--d': '.5s' }}>
             <div className="vp-tlogo" style={{ background: team?.color || '#172038' }}>{team?.logo ? <img src={team.logo} alt="" /> : team?.shortName}</div>
-            <b>{team?.name || team?.shortName}</b>
+            <b className={dv(team?.name).trim()}>{team?.name || team?.shortName}</b>
           </div>
           <div className="rs-price rv" style={{ '--d': '.6s' }}>{formatCurrency(last.currentBid)}</div>
         </>
@@ -1106,7 +1150,7 @@ export default function ViewerPage({ token }) {
             <div className="vp-tlogo" style={{ background: bt?.color || 'var(--surface2)' }}>{bt?.logo ? <img src={bt.logo} alt="" /> : bt?.shortName}</div>
             <div>
               <small>{sold ? 'Acquired by' : 'Leading team'}</small>
-              <b>{sess.currentBidTeamName}</b>
+              <b className={dv(sess.currentBidTeamName).trim()}>{sess.currentBidTeamName}</b>
               <small>{sold && bt?.remainingBudget != null ? `Purse left ${formatCurrency(bt.remainingBudget)}` : `${sess.bids?.length ?? 0} bid${sess.bids?.length === 1 ? '' : 's'}`}</small>
             </div>
           </div>
@@ -1139,17 +1183,15 @@ export default function ViewerPage({ token }) {
     <div className={`vp${fullscreen ? ' fs' : ''}${isPopout ? ' popout' : ''}`} data-theme={theme} ref={rootRef} style={{ '--rc': roleColor }}>
       {fullscreen && <FsBackdrop accent={live ? roleColor : '#1e5bd8'} />}
 
-      {popup && (cinematic
-        ? <ResultOverlay key={`${popup.player._id}-${popup.type}`} popup={popup} onDismiss={() => setPopup(null)} />
-        : <ResultPopup popup={popup} onDismiss={() => setPopup(null)} />)}
+      {popup && cinematic && <ResultOverlay key={`${popup.player._id}-${popup.type}`} popup={popup} onDismiss={() => setPopup(null)} />}
       {intro && cinematic && !popup && <IntroOverlay key={intro._id} player={intro} seconds={ANNOUNCE_SECONDS} onDone={() => setIntro(null)} />}
 
       {fullscreen ? (
         <header className="fs-top">
           <div className="fs-brand">
-            {event.logo && <img src={event.logo} alt="" />}
+            {event.logo && <Banner src={event.logo} mh="clamp(48px,10vh,100px)" mw="36vw" />}
             <div style={{ minWidth: 0 }}>
-              <div className="fs-name">{event.name}</div>
+              <div className={`fs-name${dv(event.name)}`}>{event.name}</div>
               <div className="fs-sub">Live auction{event.season ? `, season ${event.season}` : ''}</div>
             </div>
           </div>
@@ -1164,10 +1206,10 @@ export default function ViewerPage({ token }) {
           <section className={`vp-hero${p ? ' compact' : ''}`}>
             {event.logo && <div className="vp-hero-bg" style={{ backgroundImage: `url(${event.logo})` }} />}
             <div className="vp-hero-banner">
-              {event.logo ? <img src={event.logo} alt={event.name} /> : <div className="vp-logo" style={{ width: 72, height: 72 }}><Icon name="bat" size={34} /></div>}
+              {event.logo ? <Banner src={event.logo} alt={event.name} mh={p ? '84px' : 'clamp(140px,28vh,320px)'} mw={p ? 'min(440px,42vw)' : '100%'} /> : <div className="vp-logo" style={{ width: 72, height: 72 }}><Icon name="bat" size={34} /></div>}
             </div>
             <div className="vp-hero-text">
-              <div className="vp-hero-name">{event.name}</div>
+              <div className={`vp-hero-name${dv(event.name)}`}>{event.name}</div>
               {(event.season || event.description) && <div className="vp-hero-meta">{[event.season && `Season ${event.season}`, event.description].filter(Boolean).join(', ')}</div>}
             </div>
           </section>
@@ -1180,6 +1222,7 @@ export default function ViewerPage({ token }) {
       )}
 
       <main className="vp-main">
+        {popup && !cinematic && <ResultPopup popup={popup} onDismiss={() => setPopup(null)} />}
         <div className="vp-stage">
           {p ? (
             <>
@@ -1193,7 +1236,7 @@ export default function ViewerPage({ token }) {
                 {intro?._id === p._id && !cinematic && !popup && <AnnounceBanner seconds={ANNOUNCE_SECONDS} onDone={() => setIntro(null)} />}
                 <div>
                   <span className="vp-role" style={{ background: `${roleColor}22`, color: roleColor }}>{p.role}</span>
-                  <div className="vp-name">{p.name}</div>
+                  <div className={`vp-name${dv(p.name)}`}>{p.name}</div>
                   {details.length > 0 && <div className="vp-sub">{details.join(', ')}</div>}
                 </div>
                 {renderBid()}
@@ -1202,7 +1245,7 @@ export default function ViewerPage({ token }) {
                     <div className="vp-sec">Latest bids</div>
                     <div className="vp-hist">
                       {bidRows.map((b, i) => (
-                        <div key={`${b.teamName}-${b.amount}-${i}`} className={`vp-hist-row${i === 0 ? ' top' : ''}`}><span>{b.teamName}</span><span>{formatCurrency(b.amount)}</span></div>
+                        <div key={`${b.teamName}-${b.amount}-${i}`} className={`vp-hist-row${i === 0 ? ' top' : ''}`}><span className={dv(b.teamName).trim()}>{b.teamName}</span><span>{formatCurrency(b.amount)}</span></div>
                       ))}
                     </div>
                   </div>
