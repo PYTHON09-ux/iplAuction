@@ -398,22 +398,22 @@ const CSS = `
 .vp-hist-row span:first-child{padding-block:.1em}
 .dv{font-style:normal!important;line-height:1.4!important;font-weight:700}
 
-/* ── continuous IPL-style background motion (never ends, seamless) ── */
-@keyframes ribBg{to{background-position:160px 0}}
+/* ── slow endless flow after the intro (no ribbons, sparks or colour bands) ── */
 @keyframes hatchA{to{transform:translateX(26.5px)}}
 @keyframes hatchB{to{transform:translateX(28.7px)}}
 @keyframes hatchC{to{transform:translateX(39.7px)}}
 @keyframes hatchD{to{transform:translateX(24.3px)}}
-@keyframes bandsA{to{transform:translateX(264.9px)}}
-@keyframes sparksUp{to{background-position:0 -260px,0 -420px,0 -640px}}
 @keyframes lineFlow{to{background-position:200% 0}}
 @keyframes priceFlow{to{background-position:200% 100%}}
 @keyframes spinRing{to{transform:rotate(360deg)}}
 @keyframes blobOrbit{0%{transform:translate(0,0) scale(1)}50%{transform:translate(24%,16%) scale(1.2)}100%{transform:translate(6%,-18%) scale(.95)}}
-@keyframes edgeSway{from{transform:translateX(0)}to{transform:translateX(16px)}}
+@keyframes flowE1{from{transform:translateX(0)}to{transform:translateX(2.6vw)}}
+@keyframes flowE2{from{transform:translateX(0)}to{transform:translateX(-2vw)}}
+@keyframes flowMain{from{transform:translateX(0)}to{transform:translateX(1.4vw)}}
+@keyframes gradFlow{from{background-position:0 0}to{background-position:0 100%}}
 @keyframes haloPulse{0%,100%{opacity:.6;transform:translateX(-50%) scale(1)}50%{opacity:.95;transform:translateX(-50%) scale(1.07)}}
 @keyframes glowPulse{50%{opacity:.55;transform:scale(1.1)}}
-@keyframes fsbDrift{to{transform:translateX(4%)}}
+@keyframes fsbDrift{to{transform:translateX(6%)}}
 @keyframes titleGlow{0%,100%{filter:drop-shadow(0 6px 14px transparent)}50%{filter:drop-shadow(0 8px 26px color-mix(in srgb,var(--ac,#1e5bd8) 55%,transparent))}}
 @keyframes numGlow{0%,100%{box-shadow:0 8px 22px rgba(11,27,77,.09);transform:none}50%{box-shadow:0 16px 32px color-mix(in srgb,var(--sc,#1e5bd8) 42%,transparent);transform:translateY(-7px)}}
 @keyframes rvSk8{from{opacity:0;transform:translateY(26px) skewX(-8deg)}to{opacity:1;transform:skewX(-8deg)}}
@@ -421,71 +421,46 @@ const CSS = `
 @keyframes pulseSk8{0%,100%{transform:skewX(-8deg) scale(1)}50%{transform:skewX(-8deg) scale(1.06)}}
 @keyframes pulseSk10{0%,100%{transform:skewX(-10deg) scale(1)}50%{transform:skewX(-10deg) scale(1.08)}}
 
-.vp{--rib:repeating-linear-gradient(90deg,#0b1b4d 0 40px,#1e5bd8 40px 80px,#f58220 80px 120px,#ffb81c 120px 160px)}
-
 /* text entrance (plays once per slide) */
 .rv{animation:rvUp .8s cubic-bezier(.22,1,.36,1) both}
 
-/* 1) scrolling colour ribbons: exact 160px tile, so the loop is seamless */
-.art-top,.art-bot,.fsb-bar,.vp-hero::before,.fs-top::after,.sp-card::before,.mini::before{
-  background-image:var(--rib);background-size:160px 100%;background-repeat:repeat-x;animation:ribBg 3s linear infinite}
-.art-top{height:8px}
-.art-bot{left:0;right:0;bottom:0;height:8px;animation-direction:reverse}
-.fsb-bar{height:8px}
-.vp-hero::before{height:6px}
-.fs-top::after{height:4px}
-.sp-card{position:relative;overflow:hidden;border-top:1px solid #d9e2f4}
-.sp-card::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;z-index:2}
-.mini{position:relative;overflow:hidden;border-top:1px solid #d9e2f4}
-.mini::before{content:"";position:absolute;left:0;right:0;top:0;height:4px}
+/* no ribbons */
+.art-bot{display:none}
 
-/* 2) fine diagonal hatch drifting sideways */
-.art-hatch{left:-60px;right:-60px;animation:hatchA 1.8s linear infinite}
-.fsb-hatch{left:-60px;right:-60px;animation:hatchB 2.2s linear infinite}
-.vp-hero::after{inset:0 -60px;animation:hatchC 2.6s linear infinite}
-.art-l.main::after{inset:0 -60px;background:repeating-linear-gradient(115deg,rgba(255,255,255,.08) 0 2px,transparent 2px 22px);animation:hatchD 1.9s linear infinite}
+/* hatch texture drifting slowly */
+.art-hatch{left:-60px;right:-60px;animation:hatchA 3.6s linear infinite}
+.fsb-hatch{left:-60px;right:-60px;animation:hatchB 4.4s linear infinite}
+.vp-hero::after{inset:0 -60px;animation:hatchC 5.2s linear infinite}
+.art-l.main::after{inset:0 -60px;background:repeating-linear-gradient(115deg,rgba(255,255,255,.08) 0 2px,transparent 2px 22px);animation:hatchD 3.8s linear infinite}
 
-/* 3) wide blue/orange broadcast bands sliding across the whole stage */
-.art::before,.fsb::before{content:"";position:absolute;top:0;bottom:0;left:-300px;right:-300px;pointer-events:none;animation:bandsA 9s linear infinite}
-.art::before{background:repeating-linear-gradient(115deg,rgba(30,91,216,.07) 0 60px,transparent 60px 120px,rgba(245,130,32,.09) 120px 180px,transparent 180px 240px)}
-.fsb::before{background:repeating-linear-gradient(115deg,rgba(30,91,216,.2) 0 60px,transparent 60px 120px,rgba(245,130,32,.15) 120px 180px,transparent 180px 240px)}
+/* angled blocks: same slide-in as before, then they keep flowing slowly forever */
+.art-l.e1,.art-l.e2,.art-l.main{left:-3vw}
+.art-l.e1{animation:artLeft 1s cubic-bezier(.22,1,.36,1) .58s both,flowE1 6s ease-in-out 1.8s infinite alternate}
+.art-l.e2{animation:artLeft 1s cubic-bezier(.22,1,.36,1) .52s both,flowE2 7.5s ease-in-out 1.8s infinite alternate}
+.art-l.main{background:linear-gradient(160deg,var(--p1,#0b1b4d),var(--p2,#17307f),var(--p1,#0b1b4d));background-size:100% 220%;animation:artLeft 1s cubic-bezier(.22,1,.36,1) .45s both,flowMain 9s ease-in-out 1.8s infinite alternate,gradFlow 12s ease-in-out 1s infinite alternate}
+.art-blob{display:block;position:absolute;left:8%;top:18%;width:58%;height:64%;border-radius:50%;background:radial-gradient(closest-side,rgba(110,165,255,.55),transparent);animation:blobOrbit 10s ease-in-out infinite alternate}
 
-/* 4) glowing sparks rising forever (3 layers, 3 speeds) */
-.art{--sp1:rgba(245,130,32,.9);--sp2:rgba(30,91,216,.75);--sp3:rgba(255,184,28,.95)}
-.fsb{--sp1:rgba(255,184,28,.95);--sp2:rgba(255,255,255,.8);--sp3:rgba(245,130,32,.9)}
-.art::after,.fsb::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background-image:
-    radial-gradient(circle at 30% 40%,var(--sp1) 0 2px,transparent 6px),
-    radial-gradient(circle at 70% 60%,var(--sp2) 0 2px,transparent 5px),
-    radial-gradient(circle at 50% 20%,var(--sp3) 0 3px,transparent 8px);
-  background-size:180px 260px,130px 210px,240px 320px;
-  animation:sparksUp 10s linear infinite}
+/* fullscreen dark backdrop keeps drifting */
+.fsb-glow{animation:glowPulse 7s ease-in-out infinite}
+.fsb-a{animation:fsbDrift 10s ease-in-out infinite alternate}
 
-/* 5) angled edge stripes sway (extended left so no gap ever shows) */
-.art-l.e1,.art-l.e2{left:-24px}
-.art-l.e1{animation:artLeft 1s cubic-bezier(.22,1,.36,1) .58s both,edgeSway 3.6s ease-in-out 1.7s infinite alternate}
-.art-l.e2{animation:artLeft 1s cubic-bezier(.22,1,.36,1) .52s both,edgeSway 3s ease-in-out 1.6s infinite alternate-reverse}
-.art-blob{display:block;position:absolute;left:8%;top:18%;width:58%;height:64%;border-radius:50%;background:radial-gradient(closest-side,rgba(110,165,255,.55),transparent);animation:blobOrbit 8s ease-in-out infinite alternate}
-
-/* 6) glows and rings behind the player (backgrounds only) */
-.fsb-glow{animation:glowPulse 6s ease-in-out infinite}
-.fsb-a{animation:fsbDrift 12s ease-in-out infinite alternate}
+/* glow and rings behind the player (never on the photo) */
 .ov-halo{animation:haloPulse 3.2s ease-in-out infinite}
 .ov-orbitbox{position:absolute!important;z-index:1!important;left:50%;bottom:6%;width:min(82%,64vh);aspect-ratio:1;transform:translateX(-50%)}
-.ov-orbit{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 40%,var(--orange) 72%,var(--gold) 88%,transparent 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));animation:spinRing 6s linear infinite}
-.ov-orbit.b{inset:9%;background:conic-gradient(from 180deg,transparent 0 45%,#7fb0ff 75%,#fff 90%,transparent 100%);animation-duration:9s;animation-direction:reverse}
+.ov-orbit{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 40%,var(--orange) 72%,var(--gold) 88%,transparent 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));animation:spinRing 8s linear infinite}
+.ov-orbit.b{inset:9%;background:conic-gradient(from 180deg,transparent 0 45%,#7fb0ff 75%,#fff 90%,transparent 100%);animation-duration:12s;animation-direction:reverse}
 
-/* 7) text accents that keep flowing */
-.ov-line{background:linear-gradient(90deg,var(--orange),var(--gold),var(--orange));background-size:200% 100%;animation:lineGrow .9s cubic-bezier(.22,1,.36,1) .95s both,lineFlow 2.4s linear infinite}
-.ov-num{animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,numGlow 3.4s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 2.2s)}
-.ov-base{animation:rvSk8 .8s cubic-bezier(.22,1,.36,1) both,pulseSk8 2.6s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 2.6s)}
-.rs-badge,.sp-tier{animation:rvSk10 .8s cubic-bezier(.22,1,.36,1) both,pulseSk10 2.6s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .6s),calc(var(--d,0s) + 2.8s)}
+/* text accents that keep flowing */
+.ov-line{background:linear-gradient(90deg,var(--orange),var(--gold),var(--orange));background-size:200% 100%;animation:lineGrow .9s cubic-bezier(.22,1,.36,1) .95s both,lineFlow 3s linear infinite}
+.ov-num{animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,numGlow 4s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 2.2s)}
+.ov-base{animation:rvSk8 .8s cubic-bezier(.22,1,.36,1) both,pulseSk8 3s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s),calc(var(--d,0s) + 2.6s)}
+.rs-badge,.sp-tier{animation:rvSk10 .8s cubic-bezier(.22,1,.36,1) both,pulseSk10 3s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .6s),calc(var(--d,0s) + 2.8s)}
 .res-title{animation:rvSlam .8s cubic-bezier(.22,1,.36,1) .9s both,titleGlow 3.2s ease-in-out 2s infinite}
-.res-price{border-bottom:0;padding-bottom:12px;background:linear-gradient(90deg,var(--gold),#fff1b8,var(--gold)) 0 100%/200% 6px repeat-x;animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,priceFlow 2.2s linear infinite;animation-delay:calc(var(--d,0s) + .5s),0s}
+.res-price{border-bottom:0;padding-bottom:12px;background:linear-gradient(90deg,var(--gold),#fff1b8,var(--gold)) 0 100%/200% 6px repeat-x;animation:rvUp .8s cubic-bezier(.22,1,.36,1) both,priceFlow 2.6s linear infinite;animation-delay:calc(var(--d,0s) + .5s),0s}
 .ov-res.unsold .res-price{background-image:linear-gradient(90deg,#c81e3a,#ff9aa8,#c81e3a)}
 .lg-h::before,.lg-h::after{background:linear-gradient(90deg,transparent,var(--orange),var(--gold),var(--orange),transparent);background-size:200% 100%;animation:lineFlow 3s linear infinite}
 
-/* 8) NO animation on any photo or logo */
+/* NO animation on any photo or logo */
 .ov-photo img,.rs-photo img,.rs-photo .mono,.sp-card img,.sp-card .mono,.mini .lg,.mini img,.bn img,.vp-photo img,.vp-pop-img img,.vp-tlogo img{animation:none!important}
 .rs-photo.rv,.sp-card.rv,.mini.rv,.rv:has(.bn){animation:none}
 
@@ -527,7 +502,7 @@ const CSS = `
   .rs-photo{max-height:26vh}
   .deck{padding:20px 14px 24px}
   .idle-pill{top:10px;right:10px}
-  .ov .art-l{width:100%!important;bottom:auto;clip-path:polygon(0 0,100% 0,100% 88%,0 100%)}
+  .ov .art-l{width:calc(100% + 8vw)!important;bottom:auto;clip-path:polygon(0 0,100% 0,100% 88%,0 100%)}
   .ov .art-l.e1{height:44%}.ov .art-l.e2{height:42%}.ov .art-l.main{height:40%}
   .vp-teams-btn{display:inline-flex}
   .vp-modal{display:block;padding:10px}
