@@ -134,8 +134,8 @@ const CSS = `
 .ov>.art{position:absolute;z-index:0}
 .ov>.st{position:absolute;z-index:1}
 .ov .rv{animation-delay:calc(var(--d,0s) + .5s)}
-.ov-photo{display:flex;align-items:flex-end;justify-content:center;min-height:0}
-.ov-photo img{width:84%;height:86%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 20px 34px rgba(0,0,0,.5))}
+.ov-photo{display:flex;align-items:center;justify-content:center;min-height:0}
+.ov-photo img{width:84%;height:86%;object-fit:contain;object-position:center center;filter:drop-shadow(0 20px 34px rgba(0,0,0,.5))}
 .ov-photo .vp-photo-bg{display:none}
 .ov-photo .vp-photo-fb{font-size:clamp(7rem,18vw,16rem);opacity:.35;color:#fff}
 .ov-photo>img,.ov-photo>.vp-photo-fb{position:relative;z-index:2}
@@ -256,9 +256,9 @@ const CSS = `
 /* ── main stage ── */
 .vp-main{position:relative;z-index:1;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;padding:0 18px 12px}
 .vp-stage{min-height:0;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:12px}
-.vp-photo{position:relative;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;min-height:0;border-radius:var(--r);border:1px solid var(--line);background:radial-gradient(75% 60% at 50% 100%,color-mix(in srgb,var(--rc) 38%,transparent),transparent 72%),var(--surface)}
+.vp-photo{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0;border-radius:var(--r);border:1px solid var(--line);background:radial-gradient(75% 60% at 50% 100%,color-mix(in srgb,var(--rc) 38%,transparent),transparent 72%),var(--surface)}
 .vp-photo-bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(30px) saturate(.5);opacity:.25;transform:scale(1.15)}
-.vp-photo img{position:relative;z-index:1;width:88%;height:92%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 14px 26px rgba(0,0,0,.35))}
+.vp-photo img{position:relative;z-index:1;width:88%;height:92%;object-fit:contain;object-position:center center;filter:drop-shadow(0 14px 26px rgba(0,0,0,.35))}
 .vp-photo-fb{position:relative;z-index:1;align-self:center;font-family:var(--disp);font-size:clamp(5rem,14vw,11rem);font-weight:800;opacity:.2}
 .vp-badge{position:absolute;z-index:2;top:14px;left:14px;display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:99px;font-size:12px;font-weight:700;backdrop-filter:blur(8px);animation:vpPop .3s ease}
 .vp-badge.live{background:var(--bad-bg);color:var(--bad);border:1px solid var(--bad-line)}
@@ -362,7 +362,7 @@ const CSS = `
 .vp-foot{text-align:center;padding:6px 8px calc(6px + var(--sab));font-size:11px;color:var(--faint);border-top:1px solid var(--line);background:var(--surface);flex-shrink:0}
 
 /* ── fullscreen: always the dark broadcast look ── */
-.vp.fs,.vp.fs[data-theme=light]{--bg:#070b18;--surface:#111a2e;--surface2:#18233b;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.2);--text:#eaf0fb;--muted:#b3c0da;--faint:#7d8ba8;--ok:#34d399;--ok-bg:rgba(52,211,153,.14);--ok-line:rgba(52,211,153,.4);--bad:#f87171;--bad-bg:rgba(248,113,113,.14);--bad-line:rgba(248,113,113,.38);--warn:#fbbf24;--warn-bg:rgba(251,191,36,.14);--bid:#fbbf24;color-scheme:dark}
+.vp.fs[data-theme=dark]{--bg:#070b18;--surface:#111a2e;--surface2:#18233b;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.2);--text:#eaf0fb;--muted:#b3c0da;--faint:#7d8ba8;--ok:#34d399;--ok-bg:rgba(52,211,153,.14);--ok-line:rgba(52,211,153,.4);--bad:#f87171;--bad-bg:rgba(248,113,113,.14);--bad-line:rgba(248,113,113,.38);--warn:#fbbf24;--warn-bg:rgba(251,191,36,.14);--bid:#fbbf24;color-scheme:dark}
 .fs-top{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(14px + var(--sat)) 24px 12px;flex-shrink:0}
 .fs-brand{display:flex;align-items:center;gap:16px;min-width:0}
 .fs-top::after{content:"";position:absolute;left:24px;right:24px;bottom:0;height:3px;background:linear-gradient(90deg,var(--blue),var(--orange),var(--gold));border-radius:2px}
@@ -370,16 +370,22 @@ const CSS = `
 .fs-sub{font-size:clamp(12px,1.1vw,15px);color:var(--muted);margin-top:3px}
 .vp.fs .vp-main{grid-template-columns:1fr;padding:6px 24px 16px}
 .vp.fs .vp-stage{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px}
-.vp.fs .vp-photo,.vp.fs .vp-info{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.14);backdrop-filter:blur(10px)}
-.vp.fs .vp-photo{background:radial-gradient(75% 60% at 50% 100%,color-mix(in srgb,var(--rc) 42%,transparent),transparent 72%),rgba(255,255,255,.04)}
+.vp.fs[data-theme=dark] .vp-photo,.vp.fs[data-theme=dark] .vp-info{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.14);backdrop-filter:blur(10px)}
+.vp.fs[data-theme=light] .vp-photo,.vp.fs[data-theme=light] .vp-info{background:rgba(255,255,255,.82);border-color:var(--line2);backdrop-filter:blur(10px)}
+.vp.fs[data-theme=dark] .vp-photo{background:radial-gradient(75% 60% at 50% 100%,color-mix(in srgb,var(--rc) 42%,transparent),transparent 72%),rgba(255,255,255,.04)}
+.vp.fs[data-theme=light] .vp-photo{background:radial-gradient(75% 60% at 50% 100%,color-mix(in srgb,var(--rc) 30%,transparent),transparent 72%),rgba(255,255,255,.82)}
+.vp.fs[data-theme=light] .fsb{background:linear-gradient(135deg,#f6f8fd,#e4ecfa 62%,#eef3fb)}
+.vp.fs[data-theme=light] .fsb-hatch{background:repeating-linear-gradient(115deg,rgba(11,27,77,.05) 0 2px,transparent 2px 26px)}
+.vp.fs[data-theme=light] .fsb-a{background:linear-gradient(160deg,rgba(30,91,216,.16),rgba(30,91,216,.02))}
+.vp.fs[data-theme=light] .fsb-glow{opacity:.6}
 .vp.fs .vp-info{padding:clamp(20px,2.6vw,44px);gap:clamp(12px,2vh,22px)}
-.vp.fs .vp-name{font-size:clamp(3rem,6.6vw,8rem)}
+.vp.fs .vp-name{font-size:clamp(2.6rem,min(6.6vw,11vh),8rem)}
 .vp.fs .vp-sub{font-size:clamp(14px,1.5vw,22px)}
 .vp.fs .vp-bid{padding:clamp(14px,2.4vh,28px) clamp(18px,2.4vw,36px)}
-.vp.fs .vp-bid-amt{font-size:clamp(3.6rem,8vw,9.6rem)}
-.vp.fs .vp-bidder b{font-size:clamp(2rem,4.2vw,5rem)}
-.vp.fs .vp-hist-row{font-size:clamp(1.5rem,2.9vw,3.4rem);padding:clamp(8px,1.4vh,14px) 22px}
-.vp.fs .vp-num b{font-size:clamp(2rem,3.4vw,4rem)}
+.vp.fs .vp-bid-amt{font-size:clamp(3rem,min(8vw,15vh),9.6rem)}
+.vp.fs .vp-bidder b{font-size:clamp(1.8rem,min(4.2vw,7vh),5rem)}
+.vp.fs .vp-hist-row{font-size:clamp(1.3rem,min(2.9vw,5vh),3.4rem);padding:clamp(6px,1vh,12px) 22px}
+.vp.fs .vp-num b{font-size:clamp(1.8rem,min(3.4vw,6vh),4rem)}
 .vp.fs .vp-num span{font-size:clamp(11px,1.1vw,15px)}
 
 .vp-name,.vp-hero-name,.vp-bid-amt,.vp-bidder b,.vp-hist-row,.vp-stat b,.vp-team-purse{font-style:italic}
@@ -1193,7 +1199,7 @@ export default function ViewerPage({ token }) {
       {!fullscreen && installEvt && !isPopout && <button className="vp-ibtn vp-hide-m" onClick={install} title="Install as app" aria-label="Install as app"><Icon name="install" /></button>}
       {!fullscreen && !isPopout && <button className="vp-ibtn vp-hide-m" onClick={popOut} title="Open in separate window" aria-label="Open in separate window"><Icon name="popout" /></button>}
       <button className="vp-ibtn" onClick={toggleFullscreen} title={fullscreen ? 'Exit full screen' : 'Full screen'} aria-label="Full screen"><Icon name={fullscreen ? 'shrink' : 'expand'} /></button>
-      {!fullscreen && (
+      {(
         <button className="vp-ibtn" onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} aria-label="Toggle theme">
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
@@ -1261,6 +1267,12 @@ export default function ViewerPage({ token }) {
                   <div className={`vp-name${dv(p.name)}`}>{p.name}</div>
                   {details.length > 0 && <div className="vp-sub">{details.join(', ')}</div>}
                 </div>
+                {nums.length > 0 && (
+                  <div>
+                    <div className="vp-sec">Career record</div>
+                    <div className="vp-numbers">{nums.map(n => <div key={n.label} className="vp-num"><b style={{ color: n.color }}>{n.val}</b><span>{n.label}</span></div>)}</div>
+                  </div>
+                )}
                 {renderBid()}
                 {bidRows.length > 0 && (
                   <div>
@@ -1270,12 +1282,6 @@ export default function ViewerPage({ token }) {
                         <div key={`${b.teamName}-${b.amount}-${i}`} className={`vp-hist-row${i === 0 ? ' top' : ''}`}><span className={dv(b.teamName).trim()}>{b.teamName}</span><span>{formatCurrency(b.amount)}</span></div>
                       ))}
                     </div>
-                  </div>
-                )}
-                {nums.length > 0 && (
-                  <div>
-                    <div className="vp-sec">Career record</div>
-                    <div className="vp-numbers">{nums.map(n => <div key={n.label} className="vp-num"><b style={{ color: n.color }}>{n.val}</b><span>{n.label}</span></div>)}</div>
                   </div>
                 )}
                 {p.basePrice != null && !bidRows.length && <div className="vp-sub" style={{ marginTop: 0 }}>Base price {formatCurrency(p.basePrice)}</div>}
