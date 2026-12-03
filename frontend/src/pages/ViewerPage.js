@@ -135,22 +135,21 @@ const CSS = `
 .ov>.st{position:absolute;z-index:1}
 .ov .rv{animation-delay:calc(var(--d,0s) + .5s)}
 .ov-photo{display:flex;align-items:flex-end;justify-content:center;min-height:0}
-.ov-photo img{width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 20px 34px rgba(0,0,0,.5))}
+.ov-photo img{width:84%;height:86%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 20px 34px rgba(0,0,0,.5))}
 .ov-photo .vp-photo-bg{display:none}
 .ov-photo .vp-photo-fb{font-size:clamp(7rem,18vw,16rem);opacity:.35;color:#fff}
-.ov-halo{position:absolute!important;z-index:1!important;left:50%;bottom:4%;width:min(92%,72vh);aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(160,195,255,.55),transparent 62%);opacity:.7}
 .ov-photo>img,.ov-photo>.vp-photo-fb{position:relative;z-index:2}
-.ov-body{display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,22px);padding:clamp(24px,4vw,76px);min-width:0}
+.ov-body{min-height:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,22px);padding:clamp(24px,4vw,76px);min-width:0}
 .ov-kick{display:flex;align-items:center;gap:10px;font-size:clamp(14px,1.5vw,22px);font-weight:700;color:var(--navy)}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 4px rgba(245,130,32,.2);animation:vpPulse 1.3s ease-in-out infinite;flex-shrink:0}
 .ov-role{display:inline-block;padding:5px 18px;border-radius:6px;font-size:clamp(12px,1.2vw,17px);font-weight:700;background:var(--navy);color:#fff;transform:skewX(-10deg)}
-.ov-name{font-family:var(--disp);font-style:italic;font-weight:800;line-height:.92;color:var(--navy);font-size:clamp(3.2rem,8.2vw,9.6rem);animation:rvMask 1s cubic-bezier(.22,1,.36,1) 1s both}
-.ov-name.sm{font-size:clamp(2.2rem,5vw,5.6rem);animation-delay:1.3s}
+.ov-name{font-family:var(--disp);font-style:italic;font-weight:800;line-height:.92;color:var(--navy);font-size:clamp(2.6rem,min(8.2vw,15vh),9.6rem);animation:rvMask 1s cubic-bezier(.22,1,.36,1) 1s both}
+.ov-name.sm{font-size:clamp(2rem,min(5vw,9vh),5.6rem);animation-delay:1.3s}
 .ov-line{display:block;height:5px;width:min(260px,45%);border-radius:3px;background:linear-gradient(90deg,var(--orange),var(--gold));transform-origin:left;animation:lineGrow .9s cubic-bezier(.22,1,.36,1) .95s both}
 .ov-sub{font-size:clamp(14px,1.7vw,24px);color:#4d5f8a;font-weight:500}
 .ov-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px}
 .ov-num{padding:clamp(10px,1.6vh,18px) 16px;border-radius:12px;background:#fff;border:1px solid #d9e2f4;border-left:5px solid var(--sc,var(--blue));box-shadow:0 8px 22px rgba(11,27,77,.09)}
-.ov-num b{display:block;font-family:var(--disp);font-style:italic;font-weight:800;line-height:1;font-size:clamp(2rem,4.2vw,4.6rem);font-variant-numeric:tabular-nums}
+.ov-num b{display:block;font-family:var(--disp);font-style:italic;font-weight:800;line-height:1;font-size:clamp(1.8rem,min(4.2vw,8vh),4.6rem);font-variant-numeric:tabular-nums}
 .ov-num span{font-size:clamp(12px,1.2vw,17px);color:#5b6b91;font-weight:600}
 .ov-base{display:inline-flex;align-items:baseline;gap:12px;align-self:flex-start;padding:8px 22px;border-radius:8px;background:linear-gradient(120deg,var(--orange),#ff9a3d);color:#fff;box-shadow:0 10px 24px rgba(245,130,32,.35);transform:skewX(-8deg)}
 .ov-base span{font-size:clamp(13px,1.3vw,18px);font-weight:600;opacity:.95}
@@ -162,14 +161,14 @@ const CSS = `
 .ov-ring .bg{stroke:#e3e9f7}
 .ov-ring .fg{stroke:var(--orange);stroke-linecap:round;transition:stroke-dashoffset .2s linear}
 .ov-ring-n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--disp);font-style:italic;font-weight:800;font-size:clamp(1.9rem,3.4vw,3.4rem);color:var(--navy)}
-.res-title{font-family:var(--disp);font-style:italic;font-weight:800;line-height:.88;letter-spacing:.01em;font-size:clamp(4.6rem,12vw,13rem);background:linear-gradient(180deg,var(--navy) 30%,var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent;animation:rvSlam .8s cubic-bezier(.22,1,.36,1) .9s both}
+.res-title{font-family:var(--disp);font-style:italic;font-weight:800;line-height:.88;letter-spacing:.01em;font-size:clamp(3.6rem,min(12vw,21vh),13rem);background:linear-gradient(180deg,var(--navy) 30%,var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent;animation:rvSlam .8s cubic-bezier(.22,1,.36,1) .9s both}
 .ov-res.unsold .res-title{background:linear-gradient(180deg,#7f1020 30%,#c81e3a);-webkit-background-clip:text;background-clip:text}
 .res-to{font-size:clamp(14px,1.6vw,22px);color:#5b6b91;font-weight:600}
 .res-team{display:flex;align-items:center;gap:clamp(14px,2vw,30px);align-self:flex-start;max-width:100%;padding:clamp(10px,1.6vh,18px) clamp(16px,2.4vw,34px) clamp(10px,1.6vh,18px) clamp(10px,1.6vh,18px);border-radius:16px;background:linear-gradient(120deg,color-mix(in srgb,var(--ac) 80%,#050b22),color-mix(in srgb,var(--ac) 42%,#050b22));color:#fff;box-shadow:0 18px 44px color-mix(in srgb,var(--ac) 40%,transparent);border-left:8px solid var(--gold)}
 .res-team .vp-tlogo{width:clamp(60px,7.5vw,120px);height:clamp(60px,7.5vw,120px);border-radius:14px;font-size:1.6rem;border:2px solid rgba(255,255,255,.5)}
-.res-team span{font-family:var(--disp);font-style:italic;font-weight:800;line-height:1;font-size:clamp(2.2rem,5.6vw,6.4rem);min-width:0;overflow-wrap:anywhere}
+.res-team span{font-family:var(--disp);font-style:italic;font-weight:800;line-height:1;font-size:clamp(2rem,min(5.6vw,10vh),6.4rem);min-width:0;overflow-wrap:anywhere}
 .res-lbl{font-size:clamp(12px,1.2vw,17px);color:#5b6b91;font-weight:700;margin-bottom:-6px}
-.res-price{font-family:var(--disp);font-style:italic;font-weight:800;line-height:1;font-size:clamp(3.4rem,8.6vw,9.6rem);color:var(--navy);display:inline-block;padding-bottom:6px;border-bottom:6px solid var(--gold);align-self:flex-start}
+.res-price{font-family:var(--disp);font-style:italic;font-weight:800;line-height:1;font-size:clamp(2.8rem,min(8.6vw,15vh),9.6rem);color:var(--navy);display:inline-block;padding-bottom:6px;border-bottom:6px solid var(--gold);align-self:flex-start}
 .ov-res.unsold .res-price{color:#7f1020;border-bottom-color:#c81e3a;font-size:clamp(2.4rem,5vw,6rem)}
 .res-sub{font-size:clamp(14px,1.6vw,24px);color:#5b6b91;font-weight:600}
 
@@ -204,8 +203,8 @@ const CSS = `
 .vp-idle>*{position:relative;z-index:2}
 .vp-idle>.art{position:absolute;z-index:0}
 .vp-idle.split .art-l.main{width:45.5%;clip-path:polygon(0 0,100% 0,90% 100%,0 100%)}
-.vp-idle.split .art-l.e2{width:47.2%;clip-path:polygon(0 0,100% 0,90% 100%,0 100%)}
-.vp-idle.split .art-l.e1{width:48.8%;clip-path:polygon(0 0,100% 0,90% 100%,0 100%)}
+.vp-idle.split .art-l.e2{width:47.2%;clip-path:polygon(0 0,100% 0,90.36% 100%,0 100%)}
+.vp-idle.split .art-l.e1{width:48.8%;clip-path:polygon(0 0,100% 0,90.68% 100%,0 100%)}
 .vp-idle .rv{animation-delay:calc(var(--d,0s) + .6s)}
 .idle-pill{position:absolute!important;top:18px;right:20px;z-index:4!important;display:inline-flex;align-items:center;gap:9px;padding:7px 16px;border-radius:6px;font-size:clamp(12px,1.2vw,16px);font-weight:700;background:var(--navy);color:#fff;transform:skewX(-8deg);box-shadow:0 8px 20px rgba(11,27,77,.25)}
 .idle-pill .dot{box-shadow:0 0 0 3px rgba(245,130,32,.3)}
@@ -237,7 +236,7 @@ const CSS = `
 .rs-panel{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:clamp(8px,1.6vh,16px);padding:clamp(48px,7vh,76px) clamp(40px,8vw,120px) clamp(16px,3vh,36px) clamp(18px,3vw,44px);color:#fff;min-height:0;overflow:hidden}
 .rs-kick{font-size:clamp(12px,1.2vw,16px);font-weight:700;color:rgba(255,255,255,.85);display:flex;align-items:center;gap:8px}
 .rs-photo{flex:1;min-height:0;width:100%;display:flex;align-items:flex-end;justify-content:center}
-.rs-photo img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 14px 26px rgba(0,0,0,.55))}
+.rs-photo img{max-width:88%;max-height:90%;object-fit:contain;filter:drop-shadow(0 14px 26px rgba(0,0,0,.55))}
 .rs-photo .mono{width:clamp(90px,16vh,170px);height:clamp(90px,16vh,170px);font-size:3rem;background:rgba(255,255,255,.14)}
 .rs-name{font-family:var(--disp);font-style:italic;font-weight:800;line-height:.95;font-size:clamp(2rem,4.4vw,4.8rem);overflow-wrap:anywhere}
 .rs-badge{padding:4px 18px;border-radius:6px;font-weight:800;font-size:clamp(13px,1.4vw,20px);letter-spacing:.06em;transform:skewX(-10deg)}
@@ -259,7 +258,7 @@ const CSS = `
 .vp-stage{min-height:0;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:12px}
 .vp-photo{position:relative;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;min-height:0;border-radius:var(--r);border:1px solid var(--line);background:radial-gradient(75% 60% at 50% 100%,color-mix(in srgb,var(--rc) 38%,transparent),transparent 72%),var(--surface)}
 .vp-photo-bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(30px) saturate(.5);opacity:.25;transform:scale(1.15)}
-.vp-photo img{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 14px 26px rgba(0,0,0,.35))}
+.vp-photo img{position:relative;z-index:1;width:88%;height:92%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 14px 26px rgba(0,0,0,.35))}
 .vp-photo-fb{position:relative;z-index:1;align-self:center;font-family:var(--disp);font-size:clamp(5rem,14vw,11rem);font-weight:800;opacity:.2}
 .vp-badge{position:absolute;z-index:2;top:14px;left:14px;display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:99px;font-size:12px;font-weight:700;backdrop-filter:blur(8px);animation:vpPop .3s ease}
 .vp-badge.live{background:var(--bad-bg);color:var(--bad);border:1px solid var(--bad-line)}
@@ -434,11 +433,6 @@ const CSS = `
 .fsb-glow{animation:glowPulse 7s ease-in-out infinite}
 .fsb-a{animation:fsbDrift 10s ease-in-out infinite alternate}
 
-/* glow and rings behind the player (never on the photo) */
-.ov-halo{animation:haloPulse 3.2s ease-in-out infinite}
-.ov-orbitbox{position:absolute!important;z-index:1!important;left:50%;bottom:6%;width:min(82%,64vh);aspect-ratio:1;transform:translateX(-50%)}
-.ov-orbit{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 40%,var(--orange) 72%,var(--gold) 88%,transparent 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));animation:spinRing 8s linear infinite}
-.ov-orbit.b{inset:9%;background:conic-gradient(from 180deg,transparent 0 45%,#7fb0ff 75%,#fff 90%,transparent 100%);animation-duration:12s;animation-direction:reverse}
 
 /* text accents that keep flowing */
 .ov-line{background:linear-gradient(90deg,var(--orange),var(--gold),var(--orange));background-size:200% 100%;animation:lineGrow .9s cubic-bezier(.22,1,.36,1) .95s both,lineFlow 3s linear infinite}
@@ -466,6 +460,12 @@ const CSS = `
 }
 
 /* ── phones and small tablets: page scrolls normally ── */
+@media (min-width:861px){
+  .ov .art-l.main{width:45.5%;clip-path:polygon(0 0,100% 0,90% 100%,0 100%)}
+  .ov .art-l.e2{width:47.2%;clip-path:polygon(0 0,100% 0,90.36% 100%,0 100%)}
+  .ov .art-l.e1{width:48.8%;clip-path:polygon(0 0,100% 0,90.68% 100%,0 100%)}
+}
+
 @media (max-width:860px){
   .vp{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}
   .vp-head{padding:calc(8px + var(--sat)) 12px 8px;position:sticky;top:0;z-index:20}
@@ -620,8 +620,6 @@ function IntroOverlay({ player, seconds, onDone }) {
     <div className="ov ov-intro" style={{ '--ac': '#1e5bd8', '--dur': `${seconds}s` }}>
       <OverlayArt /><Stinger />
       <div className="ov-photo">
-        <div className="ov-orbitbox"><i className="ov-orbit" /><i className="ov-orbit b" /></div>
-        <i className="ov-halo" />
         <PlayerPhoto player={player} color="#ffffff" />
       </div>
       <div className="ov-body">
@@ -673,8 +671,6 @@ function ResultOverlay({ popup, onDismiss }) {
     <div className={`ov ov-res ${sold ? 'sold' : 'unsold'}`} ref={ref} onClick={onDismiss} style={{ ...vars, '--dur': `${RESULT_MS / 1000}s` }}>
       <OverlayArt /><Stinger />
       <div className="ov-photo">
-        <div className="ov-orbitbox"><i className="ov-orbit" /><i className="ov-orbit b" /></div>
-        <i className="ov-halo" />
         <PlayerPhoto player={player} color="#ffffff" />
       </div>
       <div className="ov-body">
