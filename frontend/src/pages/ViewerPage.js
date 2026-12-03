@@ -427,12 +427,7 @@ const CSS = `
 .vp-hero::after{inset:0 -60px;animation:hatchC 5.2s linear infinite}
 .art-l.main::after{inset:0 -60px;background:repeating-linear-gradient(115deg,rgba(255,255,255,.08) 0 2px,transparent 2px 22px);animation:hatchD 3.8s linear infinite}
 
-/* angled blocks keep their original slide-in; inside the navy panel the blue, gold and orange
-   diagonal bars then glide slowly forward (left to right) in a seamless loop */
-@keyframes barsFlow{to{transform:translateX(264.9px)}}
-.art-l.main::before{content:"";position:absolute;top:0;bottom:0;left:-300px;right:-300px;pointer-events:none;
-  background:repeating-linear-gradient(115deg,transparent 0 120px,rgba(30,91,216,.55) 120px 168px,rgba(255,184,28,.95) 168px 186px,rgba(245,130,32,.95) 186px 200px,transparent 200px 240px);
-  animation:barsFlow 16s linear infinite}
+/* angled blocks keep their original slide-in */
 .art-blob{display:block;position:absolute;left:8%;top:18%;width:58%;height:64%;border-radius:50%;background:radial-gradient(closest-side,rgba(110,165,255,.55),transparent);animation:blobOrbit 10s ease-in-out infinite alternate}
 
 /* fullscreen dark backdrop keeps drifting */
