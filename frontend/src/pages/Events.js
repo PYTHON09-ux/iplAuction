@@ -5,6 +5,10 @@ import ImageUpload from '../components/ImageUpload';
 
 const EMPTY_EVENT = { name: '', description: '', season: '', defaultTeamBudget: 8000000, defaultBasePrice: 100000, minBidIncrement: 10000, status: 'Draft' };
 
+// the only fields an auction form edits (nothing else is sent to the server)
+const EDITABLE = ['name', 'description', 'season', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement', 'status'];
+const pickEditable = (src) => EDITABLE.reduce((o, k) => { o[k] = src?.[k] ?? EMPTY_EVENT[k]; return o; }, {});
+
 export default function Events({ setPage }) {
   const { events, refreshEvents, activeEvent, setActiveEvent, showToast } = useApp();
   const [showCreate, setShowCreate] = useState(false);
@@ -18,15 +22,17 @@ export default function Events({ setPage }) {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const openCreate = () => { setForm(EMPTY_EVENT); setLogoFile(null); setEditEvent(null); setShowCreate(true); };
-  const openEdit = (ev) => { setForm({ ...EMPTY_EVENT, ...ev }); setLogoFile(null); setEditEvent(ev); setShowCreate(true); };
+  const openEdit = (ev) => { setForm(pickEditable(ev)); setLogoFile(null); setEditEvent(ev); setShowCreate(true); };
 
   const handleSave = async () => {
     if (!form.name.trim()) return showToast('Event name is required', 'error');
     setLoading(true);
     try {
-      const fd = buildFormData(form, logoFile, 'logo');
+      const fd = buildFormData(pickEditable({ ...form, name: form.name.trim() }), logoFile, 'logo');
       if (editEvent) {
-        await api.updateEvent(editEvent._id, fd);
+        const updated = await api.updateEvent(editEvent._id, fd);
+        // keep the selected auction in sync so other pages show the new name, logo and limits
+        if (activeEvent?._id === editEvent._id) setActiveEvent({ ...activeEvent, ...updated });
         showToast('Auction updated!');
       } else {
         await api.createEvent(fd);
@@ -81,26 +87,27 @@ export default function Events({ setPage }) {
         <div className="event-grid">
           {events.map(ev => {
             const isActive = activeEvent?._id === ev._id;
+            const status = ev.status || 'Draft';
             return (
               <div key={ev._id} className="event-card" style={{ border: isActive ? '2px solid var(--accent)' : undefined }}>
                 <div className="event-card-header">
                   <div className="event-logo">
-                    {ev.logo ? <img src={ev.logo} alt={ev.name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 10 }} /> : '🏏'}
+                    {ev.logo ? <img src={ev.logo} alt={ev.name} style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: 10 }} /> : '🏏'}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                      <span style={{ fontWeight: 700, fontSize: '1rem', fontFamily: 'Rajdhani' }}>{ev.name}</span>
+                      <span style={{ fontWeight: 700, fontSize: '1rem', fontFamily: 'Rajdhani', lineHeight: 1.3 }}>{ev.name}</span>
                       {isActive && <span style={{ fontSize: '0.65rem', background: 'var(--accent)', color: '#000', padding: '1px 7px', borderRadius: 10, fontWeight: 800, textTransform: 'uppercase' }}>Active</span>}
                     </div>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <span className={`badge badge-${ev.status.toLowerCase()}`}>{ev.status}</span>
+                      <span className={`badge badge-${status.toLowerCase()}`}>{status}</span>
                       {ev.season && <span style={{ fontSize: '0.78rem', color: 'var(--text3)' }}>Season {ev.season}</span>}
                     </div>
                   </div>
                 </div>
 
                 <div className="event-card-body">
-                  {ev.description && <p style={{ fontSize: '0.82rem', color: 'var(--text2)', marginBottom: 12 }}>{ev.description}</p>}
+                  {ev.description && <p style={{ fontSize: '0.82rem', color: 'var(--text2)', marginBottom: 12, lineHeight: 1.5 }}>{ev.description}</p>}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem' }}>
                       <span style={{ color: 'var(--text3)' }}>Default Purse</span>
@@ -151,7 +158,7 @@ export default function Events({ setPage }) {
             <h2 className="modal-title">{editEvent ? '✏️ Edit Auction' : '🏆 Create New Auction'}</h2>
 
             <div className="form-group">
-              <label>Auction Logo</label>
+              <label>Auction Logo / Banner</label>
               <ImageUpload currentUrl={editEvent?.logo} label="Upload auction logo" onFile={setLogoFile} />
             </div>
 
