@@ -11,11 +11,9 @@ const CSS = `
 .db h1,.db h2,.db h3{margin:0}
 
 /* hero */
-.db-hero{position:relative;overflow:hidden;border-radius:18px;padding:22px 24px 26px;color:#fff;background:linear-gradient(120deg,#07102f,#0f2c7a 60%,#1b3fa8);border:1px solid rgba(255,255,255,.08)}
+.db-hero{position:relative;overflow:hidden;border-radius:18px;padding:22px 24px;color:#fff;background:linear-gradient(120deg,#07102f,#0f2c7a 60%,#1b3fa8);border:1px solid rgba(255,255,255,.08)}
 .db-hero::before{content:"";position:absolute;inset:0 -60px;background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 3px,transparent 3px 36px);animation:dbHatch 2.6s linear infinite;pointer-events:none}
-.db-hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:repeating-linear-gradient(115deg,#0b1b4d 0 20px,#1e5bd8 20px 40px,#f58220 40px 60px,#ffb81c 60px 80px);background-size:88.3px 100%;animation:dbRib 3.5s linear infinite}
 @keyframes dbHatch{to{transform:translateX(39.7px)}}
-@keyframes dbRib{to{background-position:88.3px 0}}
 .db-hero-in{position:relative;z-index:1;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
 .db-banner{flex:none;display:flex;align-items:center;justify-content:center;max-width:min(300px,100%)}
 .db-banner img{display:block;max-width:100%;max-height:120px;object-fit:contain;filter:drop-shadow(0 10px 24px rgba(0,0,0,.4))}
@@ -132,14 +130,14 @@ const CSS = `
   .db-grid>.db-card:last-child{grid-column:1/-1}
 }
 @media (max-width:640px){
-  .db-hero{padding:16px 16px 20px}
+  .db-hero{padding:16px}
   .db-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .db-grid{grid-template-columns:1fr}
   .db-donut{justify-content:center}
   .db-hero-actions{width:100%}
   .db-hero-actions .db-btn{flex:1}
 }
-@media (prefers-reduced-motion:reduce){.db-hero::before,.db-hero::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.db-hero::before{animation:none}}
 `;
 
 function Donut({ sold, unsold, available }) {
