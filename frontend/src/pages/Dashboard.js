@@ -1,27 +1,215 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api, formatCurrency } from '../utils/api';
 import SponsorManager from '../components/SponsorManager';
+
+const initials = (n = '') => n.split(' ').map(w => w[0]).filter(Boolean).join('').slice(0, 2).toUpperCase();
+
+const CSS = `
+.db{--navy:#0b1b4d;--blue:#1e5bd8;--orange:#f58220;--gold:#ffb81c;display:flex;flex-direction:column;gap:16px}
+.db *{box-sizing:border-box}
+.db h1,.db h2,.db h3{margin:0}
+
+/* hero */
+.db-hero{position:relative;overflow:hidden;border-radius:18px;padding:22px 24px 26px;color:#fff;background:linear-gradient(120deg,#07102f,#0f2c7a 60%,#1b3fa8);border:1px solid rgba(255,255,255,.08)}
+.db-hero::before{content:"";position:absolute;inset:0 -60px;background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 3px,transparent 3px 36px);animation:dbHatch 2.6s linear infinite;pointer-events:none}
+.db-hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:repeating-linear-gradient(115deg,#0b1b4d 0 20px,#1e5bd8 20px 40px,#f58220 40px 60px,#ffb81c 60px 80px);background-size:88.3px 100%;animation:dbRib 3.5s linear infinite}
+@keyframes dbHatch{to{transform:translateX(39.7px)}}
+@keyframes dbRib{to{background-position:88.3px 0}}
+.db-hero-in{position:relative;z-index:1;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.db-banner{flex:none;display:flex;align-items:center;justify-content:center;max-width:min(300px,100%)}
+.db-banner img{display:block;max-width:100%;max-height:120px;object-fit:contain;filter:drop-shadow(0 10px 24px rgba(0,0,0,.4))}
+.db-banner-fb{width:88px;height:88px;border-radius:20px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:2.4rem}
+.db-hero-text{flex:1;min-width:220px}
+.db-kicker{display:flex;align-items:center;gap:10px;font-size:.78rem;font-weight:600;color:rgba(255,255,255,.75);margin-bottom:6px}
+.db-chip{padding:3px 11px;border-radius:6px;font-size:.7rem;font-weight:800;letter-spacing:.04em;background:var(--gold);color:#1a1200}
+.db-chip.live{background:#ef4444;color:#fff}
+.db-chip.done{background:#34d399;color:#04241a}
+.db-title{font-family:Rajdhani,sans-serif;font-style:italic;font-weight:700;line-height:1.2;font-size:clamp(1.7rem,4.6vw,3rem);padding-block:.04em;overflow-wrap:anywhere}
+.db-sub{margin-top:6px;color:rgba(255,255,255,.75);font-size:.88rem;line-height:1.5}
+.db-hero-actions{display:flex;gap:8px;flex-wrap:wrap}
+.db-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;font-family:'Exo 2',sans-serif;font-size:.82rem;font-weight:700;cursor:pointer;text-decoration:none;transition:transform .12s,background .15s;min-height:42px;-webkit-tap-highlight-color:transparent}
+.db-btn:hover{background:rgba(255,255,255,.18)}
+.db-btn:active{transform:scale(.96)}
+.db-btn.primary{background:linear-gradient(120deg,var(--orange),#ff9a3d);border-color:transparent;color:#fff;box-shadow:0 10px 24px rgba(245,130,32,.35)}
+.db-btn:disabled{opacity:.55;cursor:not-allowed}
+
+/* empty */
+.db-empty{display:flex;align-items:center;gap:16px;padding:20px 22px;border-radius:16px;background:var(--card);border:1px dashed var(--border);cursor:pointer}
+.db-empty b{display:block;color:var(--accent);font-size:1rem}
+.db-empty span{color:var(--text3);font-size:.82rem}
+
+/* kpis */
+.db-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.db-kpi{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 14px 12px 18px}
+.db-kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.db-kpi-l{font-size:.7rem;font-weight:700;color:var(--text3);letter-spacing:.05em;text-transform:uppercase}
+.db-kpi-v{margin-top:6px;font-family:Rajdhani,sans-serif;font-weight:700;line-height:1.1;color:var(--c);font-size:clamp(1.5rem,2.6vw,2.1rem);font-variant-numeric:tabular-nums}
+.db-kpi-v.sm{font-size:clamp(1.15rem,2vw,1.55rem)}
+.db-kpi-s{margin-top:3px;font-size:.72rem;color:var(--text3)}
+
+/* cards */
+.db-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);gap:14px}
+.db-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;min-width:0}
+.db-card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.db-card-h h3{font-family:Rajdhani,sans-serif;font-size:1.05rem;font-weight:700;letter-spacing:.02em}
+.db-link{background:none;border:none;color:var(--accent);font-family:'Exo 2',sans-serif;font-size:.78rem;font-weight:700;cursor:pointer;padding:0}
+
+/* progress */
+.db-donut{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.db-donut-c{position:relative;width:150px;height:150px;flex:none}
+.db-donut-c svg{width:150px;height:150px;transform:rotate(-90deg)}
+.db-donut-c circle{fill:none;stroke-width:14}
+.db-donut-c .bg{stroke:var(--border)}
+.db-donut-n{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.db-donut-n b{font-family:Rajdhani,sans-serif;font-size:2.1rem;line-height:1}
+.db-donut-n span{font-size:.7rem;color:var(--text3)}
+.db-legend{display:flex;flex-direction:column;gap:10px;flex:1;min-width:120px}
+.db-leg{display:flex;align-items:center;gap:9px;font-size:.83rem}
+.db-leg i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.db-leg b{margin-left:auto;font-family:Rajdhani,sans-serif;font-size:1.1rem}
+
+/* spotlight */
+.db-spot{display:flex;flex-direction:column;gap:12px;height:100%}
+.db-spot-top{display:flex;align-items:center;gap:12px}
+.db-av{width:60px;height:60px;border-radius:50%;background:var(--bg3);overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid var(--gold)}
+.db-av img{width:100%;height:100%;object-fit:cover}
+.db-spot-name{font-family:Rajdhani,sans-serif;font-size:1.35rem;font-weight:700;line-height:1.3;padding-block:.05em;overflow-wrap:anywhere}
+.db-spot-role{font-size:.78rem;color:var(--text2)}
+.db-spot-price{font-family:Rajdhani,sans-serif;font-style:italic;font-weight:800;font-size:clamp(2.2rem,4vw,3rem);line-height:1.1;color:var(--gold)}
+.db-spot-team{display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--text2)}
+.db-spot-team img,.db-dot{width:22px;height:22px;border-radius:6px;object-fit:cover}
+.db-dot{display:inline-block}
+.db-none{display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:.85rem;text-align:center;padding:24px 0}
+
+/* recent */
+.db-rows{display:flex;flex-direction:column}
+.db-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.db-row:last-child{border-bottom:0}
+.db-row .db-av{width:36px;height:36px;font-size:.7rem;border-width:0}
+.db-row-main{flex:1;min-width:0}
+.db-row-main b{display:block;font-size:.86rem;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.db-row-main span{font-size:.72rem;color:var(--text3)}
+.db-row-end{text-align:right;flex:none}
+.db-row-end b{display:block;font-family:Rajdhani,sans-serif;font-size:1rem;color:var(--green)}
+.db-row-end span{font-size:.7rem;color:var(--text3)}
+.db-pill{padding:3px 10px;border-radius:99px;font-size:.7rem;font-weight:700;background:rgba(240,74,74,.12);color:var(--red)}
+
+/* teams */
+.db-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.db-team{position:relative;overflow:hidden;background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px 14px 12px 18px}
+.db-team::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--tc,var(--accent))}
+.db-team-top{display:flex;align-items:center;gap:10px}
+.db-tlogo{width:38px;height:38px;border-radius:10px;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;font-family:Rajdhani,sans-serif;font-weight:700;color:#fff;background:var(--tc,var(--bg3))}
+.db-tlogo img{width:100%;height:100%;object-fit:cover}
+.db-team-name{font-weight:700;font-size:.92rem;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.db-team-meta{font-size:.72rem;color:var(--text3)}
+.db-team-purse{margin-left:auto;text-align:right;flex:none}
+.db-team-purse b{display:block;font-family:Rajdhani,sans-serif;font-size:1.3rem;line-height:1.1;color:var(--green)}
+.db-team-purse.low b{color:var(--red)}
+.db-team-purse span{font-size:.66rem;color:var(--text3)}
+.db-bar{height:6px;border-radius:3px;background:var(--border);margin:11px 0 6px;overflow:hidden}
+.db-bar i{display:block;height:100%;border-radius:3px;background:var(--tc,var(--accent));transition:width .6s ease}
+.db-team-foot{display:flex;justify-content:space-between;font-size:.7rem;color:var(--text3)}
+.db-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:9px}
+.db-chips span{padding:2px 8px;border-radius:6px;background:var(--bg3);border:1px solid var(--border);font-size:.7rem;line-height:1.6}
+
+/* actions + link */
+.db-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.db-act{display:flex;align-items:center;gap:10px;padding:13px 14px;border-radius:12px;background:var(--card);border:1px solid var(--border);color:var(--text);font-family:'Exo 2',sans-serif;font-size:.86rem;font-weight:700;cursor:pointer;transition:transform .12s,border-color .15s;-webkit-tap-highlight-color:transparent}
+.db-act:hover{border-color:var(--accent)}
+.db-act:active{transform:scale(.97)}
+.db-act em{font-style:normal;font-size:1.2rem}
+.db-act.primary{background:var(--accent);border-color:var(--accent);color:#000}
+.db-link-box{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 10px}
+.db-link-box span{flex:1;min-width:0;font-family:monospace;font-size:.74rem;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.db-copy{background:var(--accent);border:none;color:#000;border-radius:8px;padding:7px 14px;font-family:'Exo 2',sans-serif;font-size:.78rem;font-weight:800;cursor:pointer;min-height:34px;flex:none}
+.db-copy.ok{background:var(--green);color:#fff}
+
+@media (max-width:1100px){
+  .db-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .db-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .db-grid>.db-card:last-child{grid-column:1/-1}
+}
+@media (max-width:640px){
+  .db-hero{padding:16px 16px 20px}
+  .db-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .db-grid{grid-template-columns:1fr}
+  .db-donut{justify-content:center}
+  .db-hero-actions{width:100%}
+  .db-hero-actions .db-btn{flex:1}
+}
+@media (prefers-reduced-motion:reduce){.db-hero::before,.db-hero::after{animation:none}}
+`;
+
+function Donut({ sold, unsold, available }) {
+  const total = sold + unsold + available;
+  const R = 52, C = 2 * Math.PI * R;
+  let offset = 0;
+  const parts = [
+    { v: sold, c: 'var(--green)' },
+    { v: unsold, c: 'var(--red)' },
+    { v: available, c: 'var(--accent)' },
+  ];
+  const pct = total ? Math.round(((sold + unsold) / total) * 100) : 0;
+  return (
+    <div className="db-donut-c">
+      <svg viewBox="0 0 150 150" aria-hidden="true">
+        <circle className="bg" cx="75" cy="75" r={R} />
+        {total > 0 && parts.map((p, i) => {
+          const len = (C * p.v) / total;
+          const el = p.v > 0
+            ? <circle key={i} cx="75" cy="75" r={R} stroke={p.c} strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-offset} />
+            : null;
+          offset += len;
+          return el;
+        })}
+      </svg>
+      <div className="db-donut-n"><b>{pct}%</b><span>auctioned</span></div>
+    </div>
+  );
+}
 
 export default function Dashboard({ setPage }) {
   const { stats, refreshStats, teams, refreshTeams, activeEvent, showToast } = useApp();
   const [resetting, setResetting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [history, setHistory] = useState([]);
+
+  const latest = useRef({});
+  latest.current = { refreshStats, refreshTeams, activeEvent };
+
+  const params = () => (latest.current.activeEvent ? { auctionEvent: latest.current.activeEvent._id } : {});
+
+  const loadHistory = async () => {
+    try { const h = await api.getAuctionHistory(params()); setHistory(Array.isArray(h) ? h : []); } catch (e) { /* keep the last list */ }
+  };
+
+  const loadAll = async () => {
+    const p = params();
+    await Promise.all([latest.current.refreshStats(p), latest.current.refreshTeams(p), loadHistory()]);
+  };
 
   useEffect(() => {
-    const p = activeEvent ? { auctionEvent: activeEvent._id } : {};
-    refreshStats(p);
-    refreshTeams(p);
-  }, [activeEvent]);
+    loadAll();
+    const id = setInterval(loadAll, 10000);   // keeps the numbers live while the auction runs
+    return () => clearInterval(id);
+  }, [activeEvent?._id]); // eslint-disable-line
 
-  const pct = stats ? Math.round((stats.soldPlayers / (stats.totalPlayers || 1)) * 100) : 0;
+  const total = stats?.totalPlayers ?? 0;
+  const sold = stats?.soldPlayers ?? 0;
+  const unsold = stats?.unsoldPlayers ?? 0;
+  const available = stats?.availablePlayers ?? 0;
+  const pct = total ? Math.round((sold / total) * 100) : 0;
+  const hs = stats?.highestSale;
+
+  const viewerUrl = activeEvent ? `${window.location.origin}/viewer/${activeEvent.viewerToken}` : '';
 
   const copyViewerLink = () => {
     if (!activeEvent) return showToast('Select an auction first', 'error');
-    const url = window.location.origin + '/viewer/' + activeEvent.viewerToken;
-    navigator.clipboard.writeText(url)
+    navigator.clipboard.writeText(viewerUrl)
       .then(() => { showToast('Viewer link copied!'); setCopied(true); setTimeout(() => setCopied(false), 2000); })
-      .catch(() => showToast(url, 'info'));
+      .catch(() => showToast(viewerUrl, 'info'));
   };
 
   const handleReset = async () => {
@@ -30,214 +218,188 @@ export default function Dashboard({ setPage }) {
     try {
       await api.resetAuction(activeEvent._id);
       showToast('Auction reset!');
-      const p = { auctionEvent: activeEvent._id };
-      await Promise.all([refreshStats(p), refreshTeams(p)]);
+      await loadAll();
     } catch (e) { showToast(e.message, 'error'); }
     finally { setResetting(false); }
   };
 
-  const statCards = [
-    { label: 'Total', value: stats?.totalPlayers ?? '-', color: 'var(--text)', sub: 'Players', icon: '👤' },
-    { label: 'Sold', value: stats?.soldPlayers ?? '-', color: 'var(--green)', sub: pct + '% done', icon: '✅' },
-    { label: 'Unsold', value: stats?.unsoldPlayers ?? '-', color: 'var(--red)', sub: 'Returned', icon: 'X' },
-    { label: 'Available', value: stats?.availablePlayers ?? '-', color: 'var(--accent)', sub: 'Ready', icon: '⏳' },
-    { label: 'Teams', value: stats?.teamCount ?? '-', color: 'var(--accent2)', sub: 'Playing', icon: '🛡️' },
-    { label: 'Spent', value: stats ? formatCurrency(stats.totalBudgetSpent) : '-', color: 'var(--gold)', sub: 'All teams', icon: '💰', small: true },
+  const kpis = [
+    { label: 'Players', value: stats ? total : '-', sub: 'in this auction', c: 'var(--text)' },
+    { label: 'Sold', value: stats ? sold : '-', sub: `${pct}% done`, c: 'var(--green)' },
+    { label: 'Unsold', value: stats ? unsold : '-', sub: 'no bids', c: 'var(--red)' },
+    { label: 'Available', value: stats ? available : '-', sub: 'still to come', c: 'var(--accent)' },
+    { label: 'Teams', value: stats?.teamCount ?? '-', sub: 'playing', c: 'var(--accent2, #38d9f5)' },
+    { label: 'Spent', value: stats ? formatCurrency(stats.totalBudgetSpent) : '-', sub: 'across all teams', c: 'var(--gold)', sm: true },
   ];
 
-  const quickActions = [
-    { label: '🏏 Live Auction', page: 'auction', primary: true },
-    { label: '👤 Players', page: 'players' },
-    { label: '🛡️ Teams', page: 'teams' },
-    { label: '📋 History', page: 'history' },
-    { label: '🏆 Auctions', page: 'events' },
-    { label: '⚙️ Settings', page: 'settings' },
+  const actions = [
+    { label: 'Live Auction', icon: '🏏', page: 'auction', primary: true },
+    { label: 'Players', icon: '👤', page: 'players' },
+    { label: 'Teams', icon: '🛡️', page: 'teams' },
+    { label: 'History', icon: '📋', page: 'history' },
+    { label: 'Auctions', icon: '🏆', page: 'events' },
+    { label: 'Settings', icon: '⚙️', page: 'settings' },
   ];
+
+  const statusClass = activeEvent?.status === 'Active' ? 'live' : activeEvent?.status === 'Completed' ? 'done' : '';
 
   return (
-    <div>
-      <style>{`
-        .dash-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-        .dash-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-        .dash-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-        .action-btn { background: var(--bg2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 13px 8px; font-family: Exo 2, sans-serif; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; -webkit-tap-highlight-color: transparent; }
-        .action-btn:active { opacity: 0.75; transform: scale(0.97); }
-        .action-btn.primary { background: var(--accent); color: #000; border-color: var(--accent); grid-column: 1 / -1; }
-        .action-btn:hover { background: var(--border); }
-        .action-btn.primary:hover { background: #d97706; }
-        .team-row { padding: 10px 12px; background: var(--bg2); border-radius: 10px; border: 1px solid var(--border); margin-bottom: 9px; }
-        .copy-btn { background: var(--accent); border: none; color: #000; border-radius: 7px; padding: 6px 13px; font-family: Exo 2, sans-serif; font-size: 0.78rem; font-weight: 700; cursor: pointer; flex-shrink: 0; transition: all 0.2s; min-height: 34px; -webkit-tap-highlight-color: transparent; }
-        .copy-btn.copied { background: var(--green); color: #fff; }
-        .copy-btn:active { opacity: 0.75; }
-        .hdr-btn { font-family: Exo 2, sans-serif; font-size: 0.8rem; font-weight: 600; border-radius: 8px; padding: 8px 13px; cursor: pointer; border: 1px solid var(--border); background: var(--bg3); color: var(--text); transition: all 0.15s; -webkit-tap-highlight-color: transparent; }
-        .hdr-btn:active { opacity: 0.7; }
-        @media (max-width: 480px) {
-          .dash-stats { grid-template-columns: repeat(2, 1fr); }
-          .dash-two-col { grid-template-columns: 1fr; }
-        }
-        @media (min-width: 900px) {
-          .dash-stats { grid-template-columns: repeat(6, 1fr); }
-          .dash-actions { grid-template-columns: repeat(3, 1fr); }
-          .dash-two-col { grid-template-columns: 1fr 1fr; }
-        }
-      `}</style>
+    <div className="db">
+      <style>{CSS}</style>
 
-      {/* ── Header ── */}
-      <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
-        <div>
-          <h1 style={{ fontSize: 'clamp(1.4rem, 5vw, 1.9rem)', fontFamily: 'Rajdhani', fontWeight: 700 }}>📊 Dashboard</h1>
-          <p style={{ color: 'var(--text2)', marginTop: 3, fontSize: 'clamp(0.75rem, 2.5vw, 0.88rem)' }}>
-            {activeEvent ? activeEvent.name : 'No auction selected'}
-          </p>
-        </div>
-        {activeEvent && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="hdr-btn" onClick={copyViewerLink}>{copied ? '✅ Copied!' : '📡 Viewer Link'}</button>
-            <button className="hdr-btn" onClick={handleReset} disabled={resetting} style={{ opacity: resetting ? 0.55 : 1 }}>
-              {resetting ? '⏳ Resetting…' : '🔄 Reset'}
-            </button>
+      {/* ── Hero ── */}
+      {activeEvent ? (
+        <section className="db-hero">
+          <div className="db-hero-in">
+            <div className="db-banner">
+              {activeEvent.logo ? <img src={activeEvent.logo} alt={activeEvent.name} /> : <div className="db-banner-fb">🏏</div>}
+            </div>
+            <div className="db-hero-text">
+              <div className="db-kicker">
+                <span className={`db-chip ${statusClass}`}>{(activeEvent.status || 'Draft').toUpperCase()}</span>
+                {activeEvent.season && <span>Season {activeEvent.season}</span>}
+              </div>
+              <h1 className="db-title">{activeEvent.name}</h1>
+              {activeEvent.description && <div className="db-sub">{activeEvent.description}</div>}
+            </div>
+            <div className="db-hero-actions">
+              <button className="db-btn primary" onClick={() => setPage('auction')}>🏏 Go live</button>
+              <a className="db-btn" href={viewerUrl} target="_blank" rel="noreferrer">📡 Open viewer</a>
+              <button className="db-btn" onClick={handleReset} disabled={resetting}>{resetting ? '⏳ Resetting…' : '🔄 Reset'}</button>
+            </div>
           </div>
-        )}
-      </div>
-
-      {/* ── No-auction nudge ── */}
-      {!activeEvent && (
-        <div onClick={() => setPage('events')} style={{ marginBottom: 16, padding: '13px 16px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer' }}>
-          <span style={{ fontSize: '1.4rem' }}>🏆</span>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--accent)' }}>No auction selected</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text3)' }}>Tap to pick an auction event</div>
-          </div>
-          <span style={{ color: 'var(--accent)', fontSize: '1.3rem' }}>›</span>
+        </section>
+      ) : (
+        <div className="db-empty" onClick={() => setPage('events')}>
+          <span style={{ fontSize: '2rem' }}>🏆</span>
+          <div style={{ flex: 1 }}><b>No auction selected</b><span>Tap to pick an auction event</span></div>
+          <span style={{ color: 'var(--accent)', fontSize: '1.4rem' }}>›</span>
         </div>
       )}
 
-      {/* ── Stat cards ── */}
-      <div className="dash-stats">
-        {statCards.map(s => (
-          <div key={s.label} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '13px 11px', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: 8, right: 9, fontSize: '1rem', opacity: 0.18 }}>{s.icon}</div>
-            <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text3)', marginBottom: 5, fontWeight: 700 }}>{s.label}</div>
-            <div style={{ fontSize: s.small ? 'clamp(1rem,3.5vw,1.35rem)' : 'clamp(1.25rem,4.5vw,1.65rem)', fontWeight: 800, fontFamily: 'Rajdhani', color: s.color, lineHeight: 1 }}>{s.value}</div>
-            <div style={{ fontSize: '0.65rem', color: 'var(--text3)', marginTop: 4 }}>{s.sub}</div>
+      {/* ── KPIs ── */}
+      <section className="db-kpis">
+        {kpis.map(k => (
+          <div key={k.label} className="db-kpi" style={{ '--c': k.c }}>
+            <div className="db-kpi-l">{k.label}</div>
+            <div className={`db-kpi-v${k.sm ? ' sm' : ''}`}>{k.value}</div>
+            <div className="db-kpi-s">{k.sub}</div>
           </div>
         ))}
-      </div>
+      </section>
 
-      {/* ── Highest Sale ── */}
-      {stats?.highestSale && (
-        <div style={{ marginBottom: 14, background: 'linear-gradient(135deg,#1a1200,#2a1a00)', border: '1px solid rgba(251,191,36,0.3)', borderRadius: 12, padding: '13px 16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 11, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '1.5rem' }}>👑</span>
-            {stats.highestSale.imageUrl && (
-              <img src={stats.highestSale.imageUrl} alt={stats.highestSale.name} style={{ width: 42, height: 42, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-            )}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--gold)', fontWeight: 700 }}>Highest Sale</div>
-              <div style={{ fontSize: 'clamp(0.92rem,3vw,1.15rem)', fontFamily: 'Rajdhani', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stats.highestSale.name}</div>
-              <div style={{ fontSize: '0.73rem', color: 'var(--text2)' }}>{stats.highestSale.role} · {stats.highestSale.team?.name}</div>
-            </div>
-            <div style={{ fontSize: 'clamp(1rem,4vw,1.5rem)', fontFamily: 'Rajdhani', fontWeight: 800, color: 'var(--gold)', flexShrink: 0 }}>
-              {formatCurrency(stats.highestSale.soldPrice)}
+      {/* ── Progress, spotlight, recent ── */}
+      <section className="db-grid">
+        <div className="db-card">
+          <div className="db-card-h"><h3>Auction progress</h3></div>
+          <div className="db-donut">
+            <Donut sold={sold} unsold={unsold} available={available} />
+            <div className="db-legend">
+              <div className="db-leg" style={{ '--c': 'var(--green)' }}><i />Sold<b>{sold}</b></div>
+              <div className="db-leg" style={{ '--c': 'var(--red)' }}><i />Unsold<b>{unsold}</b></div>
+              <div className="db-leg" style={{ '--c': 'var(--accent)' }}><i />Available<b>{available}</b></div>
             </div>
           </div>
         </div>
-      )}
 
-      {/* ── Progress bar ── */}
-      {stats && (
-        <div style={{ marginBottom: 14, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '13px 16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 700 }}>Auction Progress</span>
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent)' }}>{pct}%</span>
-          </div>
-          <div style={{ height: 10, background: 'var(--border)', borderRadius: 5, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: pct + '%', background: 'linear-gradient(90deg,var(--accent),var(--green))', borderRadius: 5, transition: 'width 0.6s ease' }} />
-          </div>
-          <div style={{ fontSize: '0.73rem', color: 'var(--text2)', marginTop: 6 }}>
-            {stats.soldPlayers} of {stats.totalPlayers} players auctioned
-          </div>
-        </div>
-      )}
-
-      {/* ── Two-column section: Quick Actions + Teams ── */}
-      <div className="dash-two-col" style={{ marginBottom: 14 }}>
-
-        {/* Quick Actions */}
-        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 14px' }}>
-          <div style={{ fontSize: '0.7rem', color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 700, marginBottom: 11 }}>Quick Actions</div>
-          <div className="dash-actions">
-            {quickActions.map(a => (
-              <button key={a.page} className={'action-btn' + (a.primary ? ' primary' : '')} onClick={() => setPage(a.page)}>
-                {a.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Teams */}
-        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 14px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 11 }}>
-            <div style={{ fontSize: '0.7rem', color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 700 }}>Teams Budget</div>
-            <button onClick={() => setPage('teams')} style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', padding: 0, fontFamily: 'Exo 2,sans-serif' }}>All ›</button>
-          </div>
-
-          {teams.length === 0 ? (
-            <div style={{ color: 'var(--text3)', fontSize: '0.8rem', textAlign: 'center', padding: '18px 0' }}>
-              {activeEvent ? 'No teams yet' : 'Select an auction'}
+        <div className="db-card">
+          <div className="db-card-h"><h3>Highest sale</h3></div>
+          {hs ? (
+            <div className="db-spot">
+              <div className="db-spot-top">
+                <div className="db-av">{hs.imageUrl ? <img src={hs.imageUrl} alt="" /> : initials(hs.name)}</div>
+                <div style={{ minWidth: 0 }}>
+                  <div className="db-spot-name">{hs.name}</div>
+                  <div className="db-spot-role">{hs.role}</div>
+                </div>
+              </div>
+              <div className="db-spot-price">{formatCurrency(hs.soldPrice)}</div>
+              {hs.team && (
+                <div className="db-spot-team">
+                  {hs.team.logo ? <img src={hs.team.logo} alt="" /> : <span className="db-dot" style={{ background: hs.team.color }} />}
+                  <span>{hs.team.name}</span>
+                </div>
+              )}
             </div>
-          ) : (
-            <div style={{ maxHeight: 320, overflowY: 'auto', paddingRight: 2 }}>
-              {teams.map(t => {
-                const spent = t.budget - t.remainingBudget;
-                const p = Math.round((spent / t.budget) * 100);
-                const low = t.remainingBudget < t.budget * 0.2;
-                return (
-                  <div key={t._id} className="team-row">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                      {t.logo
-                        ? <img src={t.logo} alt={t.name} style={{ width: 24, height: 24, borderRadius: 5, objectFit: 'cover', flexShrink: 0 }} />
-                        : <div style={{ width: 9, height: 9, borderRadius: '50%', background: t.color, flexShrink: 0 }} />}
-                      <span style={{ fontWeight: 600, fontSize: '0.85rem', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</span>
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: '0.8rem', fontWeight: 700, color: low ? 'var(--red)' : 'var(--green)' }}>{formatCurrency(t.remainingBudget)}</div>
-                        <div style={{ fontSize: '0.65rem', color: 'var(--text3)' }}>{t.players.length}p</div>
-                      </div>
-                    </div>
-                    <div style={{ height: 5, background: 'var(--border)', borderRadius: 3, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: p + '%', background: t.color, borderRadius: 3, transition: 'width 0.5s' }} />
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                      <span style={{ fontSize: '0.62rem', color: 'var(--text3)' }}>Spent {formatCurrency(spent)}</span>
-                      <span style={{ fontSize: '0.62rem', color: 'var(--text3)' }}>{p}%</span>
-                    </div>
-                  </div>
-                );
-              })}
+          ) : <div className="db-none">No sales yet</div>}
+        </div>
+
+        <div className="db-card">
+          <div className="db-card-h"><h3>Recent results</h3><button className="db-link" onClick={() => setPage('history')}>All ›</button></div>
+          {history.length === 0 ? <div className="db-none">Nothing sold yet</div> : (
+            <div className="db-rows">
+              {history.slice(0, 6).map(h => (
+                <div key={h._id} className="db-row">
+                  <div className="db-av">{h.player?.imageUrl ? <img src={h.player.imageUrl} alt="" /> : initials(h.player?.name)}</div>
+                  <div className="db-row-main"><b>{h.player?.name}</b><span>{h.player?.role}</span></div>
+                  {h.status === 'Sold'
+                    ? <div className="db-row-end"><b>{formatCurrency(h.currentBid)}</b><span>{h.currentBidTeam?.name || h.currentBidTeam?.shortName}</span></div>
+                    : <span className="db-pill">Unsold</span>}
+                </div>
+              ))}
             </div>
           )}
         </div>
-      </div>
+      </section>
+
+      {/* ── Teams ── */}
+      <section className="db-card">
+        <div className="db-card-h"><h3>Teams and purse</h3><button className="db-link" onClick={() => setPage('teams')}>Manage ›</button></div>
+        {teams.length === 0 ? (
+          <div className="db-none">{activeEvent ? 'No teams yet' : 'Select an auction'}</div>
+        ) : (
+          <div className="db-teams">
+            {teams.map(t => {
+              const spent = t.budget - t.remainingBudget;
+              const p = t.budget ? Math.min(100, Math.round((spent / t.budget) * 100)) : 0;
+              const low = t.remainingBudget < t.budget * 0.2;
+              return (
+                <div key={t._id} className="db-team" style={{ '--tc': t.color || 'var(--accent)' }}>
+                  <div className="db-team-top">
+                    <div className="db-tlogo">{t.logo ? <img src={t.logo} alt={t.name} /> : initials(t.shortName || t.name)}</div>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="db-team-name">{t.name}</div>
+                      <div className="db-team-meta">{t.players.length} of {t.maxPlayers} players</div>
+                    </div>
+                    <div className={`db-team-purse${low ? ' low' : ''}`}><b>{formatCurrency(t.remainingBudget)}</b><span>left</span></div>
+                  </div>
+                  <div className="db-bar"><i style={{ width: `${p}%` }} /></div>
+                  <div className="db-team-foot"><span>Spent {formatCurrency(spent)}</span><span>{p}%</span></div>
+                  {t.players.length > 0 && (
+                    <div className="db-chips">
+                      {t.players.slice(0, 4).map(pl => <span key={pl._id}>{pl.name}</span>)}
+                      {t.players.length > 4 && <span>+{t.players.length - 4}</span>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* ── Quick actions ── */}
+      <section className="db-actions">
+        {actions.map(a => (
+          <button key={a.page} className={`db-act${a.primary ? ' primary' : ''}`} onClick={() => setPage(a.page)}>
+            <em>{a.icon}</em>{a.label}
+          </button>
+        ))}
+      </section>
 
       {/* ── Sponsors ── */}
       {activeEvent && <SponsorManager />}
 
-      {/* ── Viewer Link ── */}
+      {/* ── Viewer link ── */}
       {activeEvent && (
-        <div style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.22)', borderRadius: 12, padding: '14px 16px' }}>
-          <div style={{ fontSize: '0.7rem', color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 700, marginBottom: 9 }}>📡 Public Viewer Link</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 12px', marginBottom: 7 }}>
-            <span style={{ flex: 1, fontSize: '0.73rem', color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'monospace' }}>
-              {window.location.origin}/viewer/{activeEvent.viewerToken}
-            </span>
-            <button className={'copy-btn' + (copied ? ' copied' : '')} onClick={copyViewerLink}>
-              {copied ? '✅ Copied' : '📋 Copy'}
-            </button>
+        <section className="db-card">
+          <div className="db-card-h"><h3>Public viewer link</h3></div>
+          <div className="db-link-box">
+            <span>{viewerUrl}</span>
+            <button className={`db-copy${copied ? ' ok' : ''}`} onClick={copyViewerLink}>{copied ? '✅ Copied' : '📋 Copy'}</button>
           </div>
-          <div style={{ fontSize: '0.7rem', color: 'var(--text3)' }}>
-            Share with viewers — read-only, auto-refreshes, no login needed
-          </div>
-        </div>
+          <div style={{ fontSize: '.72rem', color: 'var(--text3)', marginTop: 8 }}>Read-only, refreshes by itself, no login needed</div>
+        </section>
       )}
     </div>
   );
