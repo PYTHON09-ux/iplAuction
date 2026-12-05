@@ -46,13 +46,13 @@ export const api = {
   createPlayer: (fd) => fetch(`${BASE}/players`, { method: 'POST', headers: authFormHeaders(), body: fd }).then(handle),
   updatePlayer: (id, fd) => fetch(`${BASE}/players/${id}`, { method: 'PUT', headers: authFormHeaders(), body: fd }).then(handle),
   deletePlayer: (id) => fetch(`${BASE}/players/${id}`, { method: 'DELETE', headers: authHeaders() }).then(handle),
-  resetPlayer: (id) => fetch(`${BASE}/players/${id}/reset`, { method: 'PUT', headers: authHeaders() }).then(handle),
+  resetPlayer: (id) => fetch(`${BASE}/auction/reset-player`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ playerId: id }) }).then(handle),
 
   // Teams
   getTeams: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/teams${q ? '?' + q : ''}`).then(handle); },
   getTeam: (id) => fetch(`${BASE}/teams/${id}`).then(handle),
   createTeam: (fd) => fetch(`${BASE}/teams`, { method: 'POST', headers: authFormHeaders(), body: fd }).then(handle),
-  updateTeam: (id, fd) => fetch(`${BASE}/teams/${id}`, { method: 'PUT', headers: authFormHeaders(), body: fd }).then(handle),
+  updateTeam: (id, fd) => fetch(`${BASE}/events/team/${id}`, { method: 'PUT', headers: authFormHeaders(), body: fd }).then(handle),
   deleteTeam: (id) => fetch(`${BASE}/teams/${id}`, { method: 'DELETE', headers: authHeaders() }).then(handle),
 
   // Auction
@@ -82,12 +82,28 @@ export const formatCurrency = (amount) => {
   return `₹${amount}`;
 };
 
+/* Keys that belong to the server. A record loaded from the API carries them (and
+   populated copies of related documents); sending them back makes updates fail. */
+const SERVER_KEYS = new Set(['_id', '__v', 'createdAt', 'updatedAt', 'players', 'teams', 'team', 'createdBy', 'viewerToken']);
+
 export const buildFormData = (obj, imageFile, imageField = 'image') => {
   const fd = new FormData();
   Object.entries(obj).forEach(([k, v]) => {
     if (v === null || v === undefined) return;
-    if (typeof v === 'object' && !(v instanceof File)) fd.append(k, JSON.stringify(v));
-    else fd.append(k, v);
+    if (SERVER_KEYS.has(k)) return;
+    if (v instanceof File) { fd.append(k, v); return; }
+    if (Array.isArray(v)) {
+      if (v.some(x => x && typeof x === 'object' && x._id)) return;   // populated list: skip
+      fd.append(k, JSON.stringify(v));
+      return;
+    }
+    if (typeof v === 'object') {
+      if (v._id) { fd.append(k, v._id); return; }                    // populated reference: send the id
+      fd.append(k, JSON.stringify(v));
+      return;
+    }
+    if (k === imageField && typeof v === 'string' && imageFile) return; // the new file replaces the old URL
+    fd.append(k, v);
   });
   if (imageFile) fd.append(imageField, imageFile);
   return fd;
