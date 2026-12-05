@@ -167,4 +167,54 @@ router.post('/undo-bid', auth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// POST reset one player (admin only)
+// Takes a sold player out of the team roster, gives the sale price back to the
+// team's purse, clears the sale and makes the player Available again.
+router.post('/reset-player', auth, async (req, res) => {
+  try {
+    const { playerId } = req.body;
+    const player = await Player.findById(playerId);
+    if (!player) return res.status(404).json({ error: 'Player not found' });
+
+    let refunded = 0;
+    let refundedTeam = null;
+
+    if (player.team) {
+      let amount = Number(player.soldPrice) || 0;
+      if (!amount) {
+        const lastSale = await AuctionSession.findOne({ player: player._id, status: 'Sold' }).sort('-createdAt');
+        amount = Number(lastSale?.currentBid) || 0;
+      }
+      const team = await Team.findById(player.team);
+      if (team) {
+        team.players = team.players.filter(id => String(id) !== String(player._id));
+        team.remainingBudget = Math.min(team.budget, (team.remainingBudget || 0) + amount);
+        await team.save();
+        refunded = amount;
+        refundedTeam = { _id: team._id, name: team.name, shortName: team.shortName, remainingBudget: team.remainingBudget };
+      }
+    }
+
+    // safety net: the player must not stay in any roster
+    await Team.updateMany({ players: player._id }, { $pull: { players: player._id } });
+
+    // the sale (or unsold result) no longer counts, so it leaves the history
+    await AuctionSession.deleteMany({ player: player._id });
+
+    player.status = 'Available';
+    player.soldPrice = null;
+    player.team = null;
+    await player.save();
+
+    res.json({
+      ...player.toObject(),
+      refunded,
+      refundedTeam,
+      message: refunded && refundedTeam
+        ? `${player.name} reset. ${refundedTeam.name} got ₹${refunded.toLocaleString()} back`
+        : `${player.name} reset`,
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 module.exports = router;
