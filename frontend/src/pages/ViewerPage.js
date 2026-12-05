@@ -117,7 +117,6 @@ const CSS = `
 .art{position:absolute;inset:0;z-index:0;overflow:hidden;background:linear-gradient(180deg,#ffffff,#eef3fb)}
 .art i{display:block;position:absolute}
 .art-hatch{inset:0;background:repeating-linear-gradient(115deg,rgba(11,27,77,.05) 0 2px,transparent 2px 24px)}
-.art-top{left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,var(--navy),var(--blue) 40%,var(--orange) 75%,var(--gold))}
 .art-l{left:0;top:0;bottom:0;clip-path:polygon(0 0,100% 0,84% 100%,0 100%);animation:artLeft 1s cubic-bezier(.22,1,.36,1) .45s both}
 .art-l.e1{width:60%;background:var(--e1,var(--orange));animation-delay:.58s}
 .art-l.e2{width:58.2%;background:var(--gold);animation-delay:.52s}
@@ -134,7 +133,6 @@ const CSS = `
 .fsb-hatch{position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 2px,transparent 2px 26px)}
 .fsb-a{position:absolute;left:-10%;top:0;bottom:0;width:50%;background:linear-gradient(160deg,rgba(30,91,216,.38),rgba(30,91,216,.04));clip-path:polygon(0 0,100% 0,82% 100%,0 100%)}
 .fsb-glow{position:absolute;left:4%;top:25%;width:52%;height:75%;background:radial-gradient(closest-side,color-mix(in srgb,var(--ac) 38%,transparent),transparent)}
-.fsb-bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--navy),var(--blue),var(--orange),var(--gold))}
 
 /* ── cinematic overlays (white) ── */
 .ov{--navy:#0b1b4d;--blue:#1e5bd8;--orange:#f58220;--gold:#ffb81c;position:absolute;inset:0;z-index:40;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);color:var(--navy);overflow:hidden;background:#fff;animation:ovIn .5s ease both,ovOut .6s ease calc(var(--dur,6s) - .6s) forwards}
@@ -376,7 +374,6 @@ const CSS = `
 .vp.fs,.vp.fs[data-theme=light]{--bg:#070b18;--surface:#111a2e;--surface2:#18233b;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.2);--text:#eaf0fb;--muted:#b3c0da;--faint:#7d8ba8;--ok:#34d399;--ok-bg:rgba(52,211,153,.14);--ok-line:rgba(52,211,153,.4);--bad:#f87171;--bad-bg:rgba(248,113,113,.14);--bad-line:rgba(248,113,113,.38);--warn:#fbbf24;--warn-bg:rgba(251,191,36,.14);--bid:#fbbf24;color-scheme:dark}
 .fs-top{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(14px + var(--sat)) 24px 12px;flex-shrink:0}
 .fs-brand{display:flex;align-items:center;gap:16px;min-width:0}
-.fs-top::after{content:"";position:absolute;left:24px;right:24px;bottom:0;height:3px;background:linear-gradient(90deg,var(--blue),var(--orange),var(--gold));border-radius:2px}
 .fs-name{font-family:var(--disp);font-style:italic;font-weight:800;line-height:1;font-size:clamp(1.6rem,3vw,3rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fs-sub{font-size:clamp(12px,1.1vw,15px);color:var(--muted);margin-top:3px}
 .vp.fs .vp-main{grid-template-columns:1fr;padding:6px 24px 16px}
@@ -394,7 +391,6 @@ const CSS = `
 .vp.fs .vp-num span{font-size:clamp(11px,1.1vw,15px)}
 
 .vp-name,.vp-hero-name,.vp-bid-amt,.vp-bidder b,.vp-hist-row,.vp-stat b,.vp-team-purse{font-style:italic}
-.vp-hero::before{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;z-index:2;background:linear-gradient(90deg,var(--orange),var(--gold))}
 .vp-hero{background:linear-gradient(120deg,#07102f,#0f2c7a 62%,#1b3fa8)}
 .vp-tab.on{box-shadow:inset 0 -2px 0 var(--orange)}
 
@@ -428,7 +424,6 @@ const CSS = `
 .mini .lg{animation:floaty 5s ease-in-out infinite;animation-delay:var(--d,0s)}
 
 /* ── everything moves: continuous loops, no dead time, no sweeping rays ── */
-@keyframes ribBg{to{background-position:88.3px 0}}
 @keyframes lineFlow{to{background-position:200% 0}}
 @keyframes priceFlow{to{background-position:200% 100%}}
 @keyframes spinRing{to{transform:rotate(360deg)}}
@@ -442,13 +437,7 @@ const CSS = `
 @keyframes rvSk10{from{opacity:0;transform:translateY(26px) skewX(-10deg)}to{opacity:1;transform:skewX(-10deg)}}
 @keyframes pulseSk8{0%,100%{transform:skewX(-8deg) scale(1)}50%{transform:skewX(-8deg) scale(1.06)}}
 @keyframes pulseSk10{0%,100%{transform:skewX(-10deg) scale(1)}50%{transform:skewX(-10deg) scale(1.08)}}
-.vp{--rib:repeating-linear-gradient(115deg,#0b1b4d 0 20px,#1e5bd8 20px 40px,#f58220 40px 60px,#ffb81c 60px 80px)}
 /* colour ribbons that keep scrolling */
-.art-top{height:8px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite}
-.art-bot{left:0;right:0;bottom:0;height:8px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite reverse}
-.fsb-bar{height:8px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite}
-.vp-hero::before{height:6px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite}
-.fs-top::after{height:4px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite}
 /* angled edge stripes sway, panel texture drifts, light blob orbits */
 .art-l.e1{animation:artLeft 1s cubic-bezier(.22,1,.36,1) .58s both,edgeSway 3.6s ease-in-out 1.7s infinite alternate}
 .art-l.e2{animation:artLeft 1s cubic-bezier(.22,1,.36,1) .52s both,edgeSway 3s ease-in-out 1.6s infinite alternate-reverse}
@@ -470,9 +459,7 @@ const CSS = `
 .ov-res.unsold .res-price{background-image:linear-gradient(90deg,#c81e3a,#ff9aa8,#c81e3a)}
 .lg-h::before,.lg-h::after{background:linear-gradient(90deg,transparent,var(--orange),var(--gold),var(--orange),transparent);background-size:200% 100%;animation:lineFlow 3s linear infinite}
 .sp-card{border-top:1px solid #d9e2f4}
-.sp-card::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;z-index:2;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3.5s linear infinite}
 .mini{position:relative;overflow:hidden;border-top:1px solid #d9e2f4}
-.mini::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--rib);background-size:88.3px 100%;animation:ribBg 3s linear infinite}
 
 /* ── tablet ── */
 @media (max-width:1100px){
@@ -553,7 +540,7 @@ function useInjectedStyles() {
 function FsBackdrop({ accent = '#1e5bd8' }) {
   return (
     <div className="fsb" style={{ '--ac': accent }} aria-hidden="true">
-      <i className="fsb-hatch" /><i className="fsb-a" /><i className="fsb-glow" /><i className="fsb-bar" />
+      <i className="fsb-hatch" /><i className="fsb-a" /><i className="fsb-glow" />
     </div>
   );
 }
@@ -564,7 +551,7 @@ const Stinger = () => <div className="st" aria-hidden="true"><i /><i /><i /><i /
 /* white stage with an angled navy block on the left */
 const OverlayArt = () => (
   <div className="art" aria-hidden="true">
-    <i className="art-hatch" /><i className="art-top" /><i className="art-bot" />
+    <i className="art-hatch" />
     <i className="art-l e1" /><i className="art-l e2" /><i className="art-l main"><b className="art-blob" /></i>
   </div>
 );
@@ -909,7 +896,7 @@ function IdleStage({ event, sponsors, last, fullscreen }) {
   return (
     <div className={`vp-idle${split ? ' split' : ''}`} style={vars}>
       <div className="art" aria-hidden="true">
-        <i className="art-hatch" /><i className="art-top" /><i className="art-bot" />
+        <i className="art-hatch" />
         {split && <><i className="art-l e1" /><i className="art-l e2" /><i className="art-l main"><b className="art-blob" /></i></>}
       </div>
       <div className="idle-pill"><span className="dot" />Next player coming up shortly</div>
