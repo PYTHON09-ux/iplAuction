@@ -7,6 +7,43 @@ const AuctionSession = require('../models/AuctionSession');
 const auth = require('../middleware/auth');
 const { uploadAuction, cloudinary } = require('../middleware/cloudinary');
 
+/* ───────────────────────── helpers ───────────────────────── */
+
+// Accept the image under either field name and always answer with JSON errors
+const uploadImage = (req, res, next) => {
+  uploadAuction.fields([{ name: 'logo', maxCount: 1 }, { name: 'image', maxCount: 1 }])(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message || 'Image upload failed' });
+    next();
+  });
+};
+const uploadedUrl = (req) => (req.files?.logo?.[0] || req.files?.image?.[0])?.path;
+
+// Only these fields can be changed on an auction. Everything else the browser sends
+// (teams, players, viewerToken, _id, timestamps ...) is ignored.
+const EVENT_FIELDS = ['name', 'description', 'season', 'status', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement'];
+const NUMERIC = new Set(['defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement']);
+
+function pickEventFields(body = {}) {
+  const out = {};
+  for (const k of EVENT_FIELDS) {
+    const v = body[k];
+    if (v === undefined || v === null || v === 'undefined' || v === 'null') continue;
+    if (NUMERIC.has(k)) {
+      if (v === '') continue;
+      const n = Number(v);
+      if (!Number.isNaN(n)) out[k] = n;
+    } else if (k === 'name') {
+      const t = String(v).trim();
+      if (t) out[k] = t;
+    } else {
+      out[k] = typeof v === 'string' ? v : String(v);
+    }
+  }
+  return out;
+}
+
+/* ───────────────────────── routes ───────────────────────── */
+
 // GET all auction events (public list)
 router.get('/', async (req, res) => {
   try {
@@ -26,7 +63,6 @@ router.get('/:token/live', async (req, res) => {
     const event = await AuctionEvent.findOne({ viewerToken: token });
     if (!event) return res.status(404).json({ error: 'Event not found' });
 
-    // Run team + player + session queries in parallel, but stats AFTER players resolve
     const [teams, players, currentSession, history] = await Promise.all([
       Team.find({ auctionEvent: event._id })
         .populate('players', 'name role soldPrice imageUrl'),
@@ -42,7 +78,6 @@ router.get('/:token/live', async (req, res) => {
         .limit(20),
     ]);
 
-    // Stats computed after players array is resolved
     const stats = {
       total: players.length,
       sold: players.filter(p => p.status === 'Sold').length,
@@ -54,6 +89,7 @@ router.get('/:token/live', async (req, res) => {
       event: {
         name: event.name,
         season: event.season,
+        description: event.description,
         logo: event.logo,
         status: event.status,
         viewerToken: event.viewerToken,
@@ -70,6 +106,48 @@ router.get('/:token/live', async (req, res) => {
   }
 });
 
+// PUT update a team: info, purse and logo (admin only)
+// Registered before the generic /:id routes.
+router.put('/team/:teamId', auth, uploadImage, async (req, res) => {
+  try {
+    const team = await Team.findById(req.params.teamId);
+    if (!team) return res.status(404).json({ error: 'Team not found' });
+
+    const body = { ...req.body };
+    // never take these from the browser: they are owned by the server or populated copies
+    ['_id', '__v', 'createdAt', 'updatedAt', 'players', 'auctionEvent', 'remainingBudget', 'logo', 'image'].forEach(k => delete body[k]);
+
+    for (const [k, raw] of Object.entries(body)) {
+      const path = Team.schema.path(k);
+      if (!path || path.instance === 'Array') continue;
+      if (raw === undefined || raw === null || raw === 'undefined' || raw === 'null') continue;
+      if (raw === '' && path.instance === 'Number') continue;
+      if (k === 'name' && !String(raw).trim()) continue;
+
+      let val = raw;
+      if (typeof val === 'string' && /^[\[{]/.test(val.trim())) { try { val = JSON.parse(val); } catch (e) { /* keep as text */ } }
+
+      if (k === 'budget') {
+        const nb = Number(val);
+        if (Number.isNaN(nb) || nb <= 0) continue;
+        const spent = (team.budget || 0) - (team.remainingBudget || 0);
+        if (nb < spent) return res.status(400).json({ error: `Budget cannot be lower than the amount already spent (${spent})` });
+        team.remainingBudget = nb - spent;   // keep spent amount, move the purse
+        team.budget = nb;
+        continue;
+      }
+      team.set(k, val);
+    }
+
+    const url = uploadedUrl(req);
+    if (url) team.logo = url;
+
+    await team.save();
+    await team.populate('players', 'name role soldPrice imageUrl');
+    res.json(team);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
 // GET single event by ID or viewerToken (public) — wildcard, must be AFTER /live
 router.get('/:idOrToken', async (req, res) => {
   try {
@@ -83,22 +161,29 @@ router.get('/:idOrToken', async (req, res) => {
 });
 
 // POST create auction event (admin only)
-router.post('/', auth, uploadAuction.single('logo'), async (req, res) => {
+router.post('/', auth, uploadImage, async (req, res) => {
   try {
-    const data = { ...req.body };
-    if (req.file) { data.logo = req.file.path; }
+    const data = pickEventFields(req.body);
+    const url = uploadedUrl(req);
+    if (url) data.logo = url;
     const event = new AuctionEvent({ ...data, createdBy: req.admin.id });
     await event.save();
     res.status(201).json(event);
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
-// PUT update event (admin only)
-router.put('/:id', auth, uploadAuction.single('logo'), async (req, res) => {
+// PUT update event: info and logo (admin only)
+router.put('/:id', auth, uploadImage, async (req, res) => {
   try {
-    const data = { ...req.body };
-    if (req.file) { data.logo = req.file.path; }
-    const event = await AuctionEvent.findByIdAndUpdate(req.params.id, data, { new: true });
+    const data = pickEventFields(req.body);
+    const url = uploadedUrl(req);
+    if (url) data.logo = url;
+
+    const event = await AuctionEvent.findByIdAndUpdate(
+      req.params.id,
+      { $set: data },
+      { new: true, runValidators: true }
+    ).populate('teams', 'name shortName color logo');
     if (!event) return res.status(404).json({ error: 'Event not found' });
     res.json(event);
   } catch (err) { res.status(400).json({ error: err.message }); }
