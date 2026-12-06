@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api, formatCurrency, ROLE_COLORS } from '../utils/api';
 import AnnounceBar from '../components/AnnounceBar';
@@ -20,11 +20,37 @@ export default function Auction() {
   const minInc = activeEvent?.minBidIncrement || 10000;
   const increments = [minInc, minInc * 2, minInc * 5, minInc * 10, minInc * 20, minInc * 50].map(v => Math.round(v));
 
+  /* ── local-first bidding ──────────────────────────────────────────────
+     Every bid / undo changes the screen at once. The change is also put in a queue
+     and sent to the server in the background (several at a time when you click fast),
+     so the buttons never wait for the network. */
+  const sessionRef = useRef(currentAuction);   // the session as shown on screen
+  const versionRef = useRef(0);                // goes up on every local change
+  const queueRef = useRef([]);                 // operations waiting for the server
+  const inflightRef = useRef(0);               // how many of them are being sent right now
+  const pumpRef = useRef(null);
+  const failRef = useRef(0);
+  const [pending, setPending] = useState(0);
+
+  useEffect(() => { if (currentAuction !== sessionRef.current) sessionRef.current = currentAuction; }, [currentAuction]);
+
+  useEffect(() => {
+    const warn = (e) => { if (queueRef.current.length) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
   useEffect(() => {
     loadAll();
-    const iv = setInterval(loadAuction, 4000);
+    const iv = setInterval(syncNow, 4000);
     return () => clearInterval(iv);
   }, [evId]);
+
+  const commit = (next) => {
+    sessionRef.current = next;
+    versionRef.current += 1;
+    setCurrentAuction(next);
+  };
 
   const loadAll = async () => {
     const params = evId ? { auctionEvent: evId } : {};
@@ -34,26 +60,69 @@ export default function Auction() {
         api.getCurrentAuction(params),
       ]);
       setAvailablePlayers(ap);
+      sessionRef.current = session;
       setCurrentAuction(session);
       await refreshTeams(params);
     } catch (e) { showToast(e.message, 'error'); }
   };
 
-  const loadAuction = async () => {
+  // quiet check against the server; it never overwrites newer local changes
+  const syncNow = async () => {
+    if (queueRef.current.length || pumpRef.current) return;
+    const v = versionRef.current;
     try {
       const session = await api.getCurrentAuction(evId ? { auctionEvent: evId } : {});
+      if (queueRef.current.length || pumpRef.current || v !== versionRef.current) return;
+      sessionRef.current = session;
       setCurrentAuction(session);
     } catch (e) {}
+  };
+
+  const pump = () => {
+    if (pumpRef.current) return pumpRef.current;
+    const run = (async () => {
+      while (queueRef.current.length) {
+        const batch = queueRef.current.slice(0, 25);
+        inflightRef.current = batch.length;
+        try {
+          await api.placeBids(batch[0].sessionId, batch.map(({ type, teamId, amount }) => ({ type, teamId, amount })));
+          queueRef.current.splice(0, batch.length);
+          inflightRef.current = 0;
+          setPending(queueRef.current.length);
+        } catch (e) {
+          // the rest of the queue depended on this one: drop it and show what the server has
+          queueRef.current = [];
+          inflightRef.current = 0;
+          failRef.current += 1;
+          setPending(0);
+          showToast(`❌ ${e.message}. Showing the bids saved on the server`, 'error');
+          break;
+        }
+      }
+    })();
+    pumpRef.current = run.finally(() => {
+      pumpRef.current = null;
+      if (queueRef.current.length) pump(); else syncNow();
+    });
+    return pumpRef.current;
+  };
+
+  const flush = async () => { while (pumpRef.current) await pumpRef.current; };
+
+  const enqueue = (op) => {
+    queueRef.current.push({ ...op, sessionId: sessionRef.current._id });
+    setPending(queueRef.current.length);
+    pump();
   };
 
   const withLoad = async (fn) => { setLoading(true); try { await fn(); } finally { setLoading(false); } };
 
   const handleStart = async (playerId) => {
-    if (currentAuction) return showToast('Close current auction first', 'error');
+    if (sessionRef.current) return showToast('Close current auction first', 'error');
     await withLoad(async () => {
       try {
         const session = await api.startAuction(playerId, evId);
-        setCurrentAuction(session);
+        commit(session);
         setAnnounceAt(Date.now());
         setAvailablePlayers(ap => ap.filter(p => p._id !== playerId));
         setShowQueue(false);
@@ -62,8 +131,9 @@ export default function Auction() {
     });
   };
 
-  const handleBid = async (amount) => {
-    if (!currentAuction || !selectedTeam) return showToast('Select a team first', 'error');
+  const handleBid = (amount) => {
+    const cur = sessionRef.current;
+    if (!cur || !selectedTeam) return showToast('Select a team first', 'error');
     const team = teams.find(t => t._id === selectedTeam);
     if (!team) return showToast('Team not found', 'error');
     const remainingSlots = team.maxPlayers - team.players.length;
@@ -74,80 +144,84 @@ export default function Auction() {
       showToast(`❌ Max bid: ${formatCurrency(effectiveMaxBid)}. Reserve ${formatCurrency(reservedBudget)} for ${remainingSlots - 1} slots.`, 'error');
       return;
     }
-    if (amount <= currentAuction.currentBid) {
-      showToast(`❌ Bid must exceed ${formatCurrency(currentAuction.currentBid)}`, 'error');
+    if (amount <= cur.currentBid) {
+      showToast(`❌ Bid must exceed ${formatCurrency(cur.currentBid)}`, 'error');
       return;
     }
-    const prevAuction = currentAuction;
-    const optimisticSession = {
-      ...currentAuction,
+    commit({
+      ...cur,
       currentBid: amount,
       currentBidTeam: { _id: team._id, name: team.name, shortName: team.shortName, color: team.color, logo: team.logo },
       currentBidTeamName: team.name,
-      bids: [...currentAuction.bids, { team: team._id, teamName: team.name, amount }],
-    };
-    setCurrentAuction(optimisticSession);
+      bids: [...cur.bids, { team: team._id, teamName: team.name, amount }],
+    });
     setBidFlash(true);
     setTimeout(() => setBidFlash(false), 500);
-    await withLoad(async () => {
-      try {
-        const session = await api.placeBid(prevAuction._id, selectedTeam, amount);
-        setCurrentAuction(session);
-        await refreshTeams(evId ? { auctionEvent: evId } : {});
-        showToast(`✅ ${team.shortName} bid ${formatCurrency(amount)}`);
-      } catch (e) {
-        setCurrentAuction(prevAuction);
-        showToast(`❌ ${e.message}`, 'error');
-      }
+    enqueue({ type: 'bid', teamId: team._id, amount });
+    showToast(`✅ ${team.shortName} bid ${formatCurrency(amount)}`);
+  };
+
+  const handleUndo = () => {
+    const cur = sessionRef.current;
+    if (!cur || cur.bids.length === 0) return;
+    const newBids = cur.bids.slice(0, -1);
+    const lastBid = newBids[newBids.length - 1];
+    const lastTeam = lastBid ? teams.find(t => t._id === lastBid.team) : null;
+    commit({
+      ...cur,
+      bids: newBids,
+      currentBid: lastBid?.amount ?? cur.basePrice,
+      currentBidTeam: lastBid ? { _id: lastBid.team, name: lastBid.teamName, shortName: lastTeam?.shortName, color: lastTeam?.color, logo: lastTeam?.logo } : null,
+      currentBidTeamName: lastBid?.teamName ?? null,
     });
+    const q = queueRef.current;
+    if (q.length > inflightRef.current && q[q.length - 1].type === 'bid') {
+      q.pop();                       // that bid was never sent: just cancel it
+      setPending(q.length);
+    } else {
+      enqueue({ type: 'undo' });
+    }
+    showToast('↩ Bid undone');
   };
 
   const handleSold = async () => {
-    await withLoad(async () => {
-      try {
-        await api.markSold(currentAuction._id);
-        showToast(`🔨 SOLD! ${currentAuction.player?.name} → ${currentAuction.currentBidTeamName}`);
-        setCurrentAuction(null); setSelectedTeam(''); setConfirmAction(null);
-        loadAll();
-      } catch (e) { showToast(e.message, 'error'); }
-    });
+    setLoading(true);
+    try {
+      const f0 = failRef.current;
+      await flush();                 // make sure the server has every bid first
+      if (failRef.current !== f0) {
+        setConfirmAction(null);
+        showToast('Bids were re-synced with the server. Check the current bid and confirm again', 'error');
+        return;
+      }
+      const cur = sessionRef.current;
+      await api.markSold(cur._id);
+      showToast(`🔨 SOLD! ${cur.player?.name} → ${cur.currentBidTeamName}`);
+      commit(null); setSelectedTeam(''); setConfirmAction(null);
+      loadAll();
+    } catch (e) { showToast(e.message, 'error'); }
+    finally { setLoading(false); }
   };
 
   const handleUnsold = async () => {
-    await withLoad(async () => {
-      try {
-        await api.markUnsold(currentAuction._id);
-        showToast(`${currentAuction.player?.name} marked UNSOLD`);
-        setCurrentAuction(null); setConfirmAction(null);
-        loadAll();
-      } catch (e) { showToast(e.message, 'error'); }
-    });
-  };
-
-  const handleUndo = async () => {
-    const prevAuction = currentAuction;
-    const newBids = currentAuction.bids.slice(0, -1);
-    const lastBid = newBids[newBids.length - 1];
-    setCurrentAuction({
-      ...currentAuction, bids: newBids,
-      currentBid: lastBid?.amount ?? currentAuction.basePrice,
-      currentBidTeam: lastBid ? { _id: lastBid.team, name: lastBid.teamName } : null,
-      currentBidTeamName: lastBid?.teamName ?? null,
-    });
-    await withLoad(async () => {
-      try {
-        const session = await api.undoBid(prevAuction._id);
-        setCurrentAuction(session);
-        await refreshTeams(evId ? { auctionEvent: evId } : {});
-        showToast('↩ Bid undone');
-      } catch (e) { setCurrentAuction(prevAuction); showToast(e.message, 'error'); }
-    });
+    setLoading(true);
+    try {
+      await flush();
+      const cur = sessionRef.current;
+      await api.markUnsold(cur._id);
+      showToast(`${cur.player?.name} marked UNSOLD`);
+      commit(null); setConfirmAction(null);
+      loadAll();
+    } catch (e) { showToast(e.message, 'error'); }
+    finally { setLoading(false); }
   };
 
   const handlePause = async () => {
     try {
-      const session = await api.pauseAuction(currentAuction._id);
-      setCurrentAuction(session);
+      await flush();
+      const cur = sessionRef.current;
+      const session = await api.pauseAuction(cur._id);
+      commit({ ...cur, status: session.status });
       showToast(session.status === 'Paused' ? '⏸ Paused' : '▶ Resumed');
     } catch (e) { showToast(e.message, 'error'); }
   };
@@ -350,7 +424,7 @@ export default function Auction() {
             <div className="a-topbar-title">🏏 {activeEvent?.name || 'Live Auction'}</div>
             {currentAuction && (
               <div className="a-topbar-sub">
-                {isPaused ? '⏸ Paused' : '🔴 Live'} · {availablePlayers.length} players left
+                {isPaused ? '⏸ Paused' : '🔴 Live'} · {availablePlayers.length} players left{pending > 0 ? ` · ⟳ saving ${pending}` : ''}
               </div>
             )}
           </div>
@@ -493,7 +567,7 @@ export default function Auction() {
                         const ok = selectedTeamData ? amt <= effectiveMaxBid : true;
                         return (
                           <button key={inc} className="a-qbtn"
-                            disabled={!selectedTeam || loading || !ok}
+                            disabled={!selectedTeam || !ok}
                             onClick={() => handleBid(amt)}
                             style={{ borderColor: !ok ? 'rgba(240,74,74,0.2)' : undefined }}>
                             <span className="a-qbtn-inc" style={{ color: ok ? 'var(--accent)' : '#f04a4a' }}>+{formatCurrency(inc)}</span>
@@ -512,7 +586,7 @@ export default function Auction() {
                       value={customBid} onChange={e => setCustomBid(e.target.value)}
                       style={{ borderColor: customBid && selectedTeamData && Number(customBid) > effectiveMaxBid ? 'rgba(240,74,74,0.5)' : undefined }} />
                     <button className="a-custom-btn"
-                      disabled={!selectedTeam || !customBid || loading || (selectedTeamData && Number(customBid) > effectiveMaxBid)}
+                      disabled={!selectedTeam || !customBid || (selectedTeamData && Number(customBid) > effectiveMaxBid)}
                       onClick={() => { handleBid(Number(customBid)); setCustomBid(''); }}>
                       Bid
                     </button>
@@ -541,7 +615,7 @@ export default function Auction() {
               <button className="a-ctrl pause" disabled={loading} onClick={handlePause}>
                 {isPaused ? '▶ Resume' : '⏸ Pause'}
               </button>
-              <button className="a-ctrl undo" disabled={loading || currentAuction.bids.length === 0} onClick={handleUndo}>
+              <button className="a-ctrl undo" disabled={currentAuction.bids.length === 0} onClick={handleUndo}>
                 ↩ Undo Bid
               </button>
             </div>
