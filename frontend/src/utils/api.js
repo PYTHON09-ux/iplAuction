@@ -61,6 +61,7 @@ export const api = {
   getAuctionStats: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/auction/stats${q ? '?' + q : ''}`).then(handle); },
   startAuction: (playerId, auctionEvent) => fetch(`${BASE}/auction/start`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ playerId, auctionEvent }) }).then(handle),
   placeBid: (sessionId, teamId, amount) => fetch(`${BASE}/auction/bid`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId, teamId, amount }) }).then(handle),
+  placeBids: (sessionId, ops) => fetch(`${BASE}/auction/bid-batch`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId, ops }) }).then(handle),
   markSold: (sessionId) => fetch(`${BASE}/auction/sold`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId }) }).then(handle),
   markUnsold: (sessionId) => fetch(`${BASE}/auction/unsold`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId }) }).then(handle),
   pauseAuction: (sessionId) => fetch(`${BASE}/auction/pause`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId }) }).then(handle),
