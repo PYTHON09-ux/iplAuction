@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import './index.css';
 import { AppProvider, useApp } from './context/AppContext';
+import { api } from './utils/api';
 import Sidebar from './components/Sidebar';
 import Toast from './components/Toast';
 import AuthPage from './pages/AuthPage';
@@ -17,14 +18,7 @@ import RegisterPage from './pages/RegisterPage';
 // Detect if we're on a viewer route: /viewer/TOKEN
 function getViewerToken() {
   const path = window.location.pathname;
-  const match = path.match(/^\/viewer\/([A-Z0-9]+)$/i);
-  return match ? match[1].toUpperCase() : null;
-}
-
-// Detect the player registration route: /viewer/register-TOKEN
-function getRegisterToken() {
-  const path = window.location.pathname;
-  const match = path.match(/^\/viewer\/register-([A-Z0-9]+)\/?$/i);
+  const match = path.match(/^\/viewer\/([A-Z0-9]+)\/?$/i);
   return match ? match[1].toUpperCase() : null;
 }
 
@@ -66,24 +60,43 @@ function AdminApp() {
   );
 }
 
-export default function App() {
-  const viewerToken = getViewerToken();
-  const registerToken = getRegisterToken();
+// /viewer/TOKEN can be a live auction viewer or a player registration link.
+// Ask the registration endpoint first: a 404 means it is not a registration token.
+function ViewerOrRegister({ token }) {
+  const [kind, setKind] = useState(null);
 
-  // Public player registration: no auth, no sidebar, no AppProvider needed
-   if (registerToken) {
-    return <RegisterPage token={registerToken} />;
-  }
+  useEffect(() => {
+    let off = false;
+    api.getRegisterInfo(token)
+      .then(() => { if (!off) setKind('register'); })
+      .catch(e => { if (!off) setKind(e.status === 404 ? 'viewer' : 'register'); });
+    return () => { off = true; };
+  }, [token]);
 
-  // Viewer mode: no auth, no sidebar
-  if (viewerToken) {
+  if (!kind) {
     return (
-      <AppProvider>
-        <ViewerPage token={viewerToken} />
-        <Toast />
-      </AppProvider>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        Loading…
+      </div>
     );
   }
+
+  // Public player registration: no auth, no sidebar, no AppProvider needed
+  if (kind === 'register') return <RegisterPage token={token} />;
+
+  // Viewer mode: no auth, no sidebar
+  return (
+    <AppProvider>
+      <ViewerPage token={token} />
+      <Toast />
+    </AppProvider>
+  );
+}
+
+export default function App() {
+  const viewerToken = getViewerToken();
+
+  if (viewerToken) return <ViewerOrRegister token={viewerToken} />;
 
   return (
     <AppProvider>
