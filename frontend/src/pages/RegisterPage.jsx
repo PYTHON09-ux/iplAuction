@@ -3,6 +3,7 @@ import { api } from '../utils/api';
 
 const ROLES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
 const BOWLING = ['Right-Arm Fast', 'Right-Arm Medium', 'Right-Arm Spin', 'Left-Arm Fast', 'Left-Arm Medium', 'Left-Arm Spin', 'Does not bowl'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@500;600;700;800&display=swap');
@@ -54,7 +55,7 @@ async function shrink(file, max = 900) {
   } catch (e) { return file; }
 }
 
-const EMPTY = { name: '', mobile: '', role: '', battingStyle: 'Right-Hand', bowlingStyle: 'Right-Arm Fast', age: '', nationality: 'Indian', jerseyNumber: '' };
+const EMPTY = { name: '', mobile: '', email: '', role: '', battingStyle: 'Right-Hand', bowlingStyle: 'Right-Arm Fast', age: '', nationality: 'Indian', jerseyNumber: '' };
 
 export default function RegisterPage({ token }) {
   const [info, setInfo] = useState(null);
@@ -91,11 +92,12 @@ export default function RegisterPage({ token }) {
     if (!photo) return setErr('Please add your photo');
     if (!form.name.trim()) return setErr('Please enter your name');
     if (!/^[6-9]\d{9}$/.test(form.mobile.replace(/\D/g, '').slice(-10))) return setErr('Enter a valid 10 digit mobile number');
+    if (!EMAIL_RE.test(form.email.trim())) return setErr('Enter a valid email address');
     if (!form.role) return setErr('Choose your playing role');
     setBusy(true);
     try {
       const fd = new FormData();
-      Object.entries(form).forEach(([k, v]) => fd.append(k, v));
+      Object.entries({ ...form, email: form.email.trim() }).forEach(([k, v]) => fd.append(k, v));
       fd.append('image', photo);
       const r = await api.submitRegistration(token, fd);
       setDone(r.status);
@@ -117,7 +119,7 @@ export default function RegisterPage({ token }) {
       <div className="rg-card rg-done">
         <div className="big">✅</div>
         <h2>You are registered</h2>
-        <p>{done === 'Approved' ? 'You are now in the player list for the auction.' : 'The organiser will check your details and add you to the auction.'}</p>
+        <p>{done === 'Approved' ? 'You are now in the player list for the auction.' : 'The organiser will check your details and add you to the auction.'} A confirmation may be sent to your email.</p>
         <button className="rg-pick" onClick={again}>Register another player</button>
       </div>
     );
@@ -136,7 +138,8 @@ export default function RegisterPage({ token }) {
 
         <div className="rg-f"><label>Full name *</label><input value={form.name} onChange={e => set('name', e.target.value)} maxLength={60} autoComplete="name" /></div>
         <div className="rg-f"><label>Mobile number *</label><input value={form.mobile} onChange={e => set('mobile', e.target.value)} inputMode="numeric" maxLength={14} autoComplete="tel" placeholder="10 digit number" /></div>
-        <div className="rg-hint">Your number is seen only by the organisers. It is never shown on the auction screen.</div>
+        <div className="rg-f"><label>Email *</label><input type="email" value={form.email} onChange={e => set('email', e.target.value)} maxLength={120} autoComplete="email" inputMode="email" placeholder="you@example.com" /></div>
+        <div className="rg-hint">Your mobile number and email are seen only by the organisers. They are never shown on the auction screen.</div>
 
         <div className="rg-f">
           <label>Playing role *</label>
