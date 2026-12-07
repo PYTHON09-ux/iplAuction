@@ -85,6 +85,7 @@ router.post('/bid', auth, async (req, res) => {
     // After winning this player, team still needs to fill (remainingSlots - 1) more slots.
     // Each of those slots requires at least defaultBasePrice, so that amount must stay reserved.
     const currentSlots   = team.maxPlayers - team.players.length;
+    if (currentSlots <= 0) return res.status(400).json({ error: `${team.name} already has a full squad` });
     const slotsAfter     = currentSlots - 1;
     const basePrice      = session.auctionEvent?.defaultBasePrice ?? defaultBasePrice ?? 0;
     const reservedBudget = slotsAfter * basePrice;
@@ -201,6 +202,7 @@ router.post('/bid-batch', auth, async (req, res) => {
         const team = byId.get(String(op.teamId));
         if (!team) { failure = 'Team not found'; break; }
         if (!(amount > session.currentBid)) { failure = `Bid must be higher than ₹${session.currentBid.toLocaleString()}`; break; }
+        if (team.maxPlayers - team.players.length <= 0) { failure = `${team.name} already has a full squad`; break; }
         const slotsAfter = team.maxPlayers - team.players.length - 1;
         const reservedBudget = slotsAfter * basePrice;
         const effectiveMax = team.remainingBudget - reservedBudget;
