@@ -1,0 +1,11 @@
+const mongoose = require('mongoose');
+
+// The public "register yourself as a player" link of one auction.
+const registrationLinkSchema = new mongoose.Schema({
+  auctionEvent: { type: mongoose.Schema.Types.ObjectId, ref: 'AuctionEvent', required: true, unique: true },
+  token: { type: String, required: true, unique: true, index: true },
+  enabled: { type: Boolean, default: false },       // admin switches the link on and off
+  autoApprove: { type: Boolean, default: false },   // true: registrations become players at once
+}, { timestamps: true });
+
+module.exports = mongoose.model('RegistrationLink', registrationLinkSchema);
