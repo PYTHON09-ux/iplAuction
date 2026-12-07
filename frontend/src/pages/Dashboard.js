@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api, formatCurrency } from '../utils/api';
 import SponsorManager from '../components/SponsorManager';
+import TeamAccessManager from '../components/TeamAccessManager';
+import RegistrationManager from '../components/RegistrationManager';
 
 const initials = (n = '') => n.split(' ').map(w => w[0]).filter(Boolean).join('').slice(0, 2).toUpperCase();
 
@@ -387,6 +389,10 @@ export default function Dashboard({ setPage }) {
 
       {/* ── Sponsors ── */}
       {activeEvent && <SponsorManager />}
+
+      {/* ── Team portal codes and player registration ── */}
+      {activeEvent && <TeamAccessManager />}
+      {activeEvent && <RegistrationManager />}
 
       {/* ── Viewer link ── */}
       {activeEvent && (
