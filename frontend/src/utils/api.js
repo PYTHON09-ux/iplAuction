@@ -99,6 +99,7 @@ export const api = {
   approveRegistration: (id, body) => fetch(`${BASE}/events/register/admin/registration/${id}/approve`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body || {}) }).then(handle),
   rejectRegistration: (id) => fetch(`${BASE}/events/register/admin/registration/${id}/reject`, { method: 'POST', headers: authHeaders() }).then(handle),
   deleteRegistration: (id) => fetch(`${BASE}/events/register/admin/registration/${id}`, { method: 'DELETE', headers: authHeaders() }).then(handle),
+  notifyRegistration: (id, channel, kind) => fetch(`${BASE}/events/register/admin/registration/${id}/notify`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ channel, kind }) }).then(handle),
   fetchRegStats: (id) => fetch(`${BASE}/events/register/admin/registration/${id}/fetch-stats`, { method: 'POST', headers: authHeaders() }).then(handle),
 
   // Seed (admin)
