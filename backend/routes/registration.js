@@ -9,22 +9,25 @@ const auth = require('../middleware/auth');
 const rateLimit = require('../utils/rateLimit');
 const { uploadAuction } = require('../middleware/cloudinary');
 const { lookupStats } = require('../services/cricheroes');
+const twilio = require('../services/twilio');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROLES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
 const BATTING = ['Right-Hand', 'Left-Hand'];
 
-const genToken = (len = 10) => Array.from({ length: len }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
+const genToken = (len = 8) => Array.from({ length: len }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
 async function uniqueToken() {
   for (let i = 0; i < 10; i++) {
     const t = genToken();
-    if (!(await RegistrationLink.exists({ token: t }))) return t;
+    // must also differ from every auction viewer token, both live on /viewer/<token>
+    if (!(await RegistrationLink.exists({ token: t })) && !(await AuctionEvent.exists({ viewerToken: t }))) return t;
   }
-  return genToken(14);
+  return genToken(8);
 }
 async function ensureLink(eventId) {
   let link = await RegistrationLink.findOne({ auctionEvent: eventId });
   if (!link) link = await RegistrationLink.create({ auctionEvent: eventId, token: await uniqueToken() });
+  if (link.token.length !== 8) { link.token = await uniqueToken(); await link.save(); }   // links made earlier were longer
   return link;
 }
 
@@ -60,6 +63,48 @@ async function createPlayer(reg, event, o = {}) {
   });
   await AuctionEvent.findByIdAndUpdate(event._id, { $addToSet: { players: player._id } });
   return player;
+}
+
+/* ───────────── messages through Twilio ───────────── */
+
+const DEFAULT_SMS = 'Hi {name}, your player registration for {event} is received. The organisers will confirm it shortly. Thank you!';
+const DEFAULT_CALL = 'Hello {name}. This is a message from {event}. Your player registration is complete. The organisers will confirm it shortly. Thank you.';
+const DEFAULT_APPROVE = 'Hi {name}, you are now in the {event} player list. All the best!';
+
+function textFor(link, channel, kind, vars) {
+  if (kind === 'approved') return twilio.render(link.approveTemplate || DEFAULT_APPROVE, vars);
+  if (channel === 'call') return twilio.render(link.callTemplate || DEFAULT_CALL, vars);
+  return twilio.render(link.smsTemplate || DEFAULT_SMS, vars);
+}
+
+// sends one message and writes the result on the registration, so the admin can see it
+async function sendOne(reg, link, event, channel, kind) {
+  const entry = { channel, kind, status: 'sent', at: new Date() };
+  try {
+    const text = textFor(link, channel, kind, { name: reg.name, event: event.name });
+    const r = channel === 'call' ? await twilio.makeCall(reg.mobile, text) : await twilio.sendSms(reg.mobile, text);
+    entry.sid = r.sid;
+  } catch (e) {
+    entry.status = 'failed';
+    entry.error = String(e.message || 'Failed').slice(0, 200);
+  }
+  await PlayerRegistration.updateOne({ _id: reg._id }, { $push: { notifications: entry } });
+  return entry;
+}
+
+// the automatic messages; never blocks or breaks the registration itself
+async function notify(reg, event, kind) {
+  try {
+    if (!twilio.status().configured) return;
+    const link = await RegistrationLink.findOne({ auctionEvent: reg.auctionEvent });
+    if (!link) return;
+    if (kind === 'registered') {
+      if (link.smsOnRegister) await sendOne(reg, link, event, 'sms', 'registered');
+      if (link.callOnRegister) await sendOne(reg, link, event, 'call', 'registered');
+    } else if (kind === 'approved' && link.smsOnApprove) {
+      await sendOne(reg, link, event, 'sms', 'approved');
+    }
+  } catch (e) { console.error('Registration message error:', e.message); }
 }
 
 /* ───────────── public (the link players open) ───────────── */
@@ -114,8 +159,10 @@ router.post('/public/:token', rateLimit(12, 60 * 60 * 1000), uploadPhoto, async 
       reg.status = 'Approved';
       reg.player = player._id;
       await reg.save();
+      setImmediate(() => notify(reg, event, 'registered'));
       return res.status(201).json({ ok: true, status: 'Approved' });
     }
+    setImmediate(() => notify(reg, event, 'registered'));
     res.status(201).json({ ok: true, status: 'Pending' });
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
@@ -129,7 +176,13 @@ const linkJson = async (link) => {
   ]);
   const c = { Pending: 0, Approved: 0, Rejected: 0 };
   counts.forEach(x => { c[x._id] = x.n; });
-  return { token: link.token, enabled: link.enabled, autoApprove: link.autoApprove, counts: c };
+  return {
+    token: link.token, enabled: link.enabled, autoApprove: link.autoApprove, counts: c,
+    smsOnRegister: link.smsOnRegister, callOnRegister: link.callOnRegister, smsOnApprove: link.smsOnApprove,
+    smsTemplate: link.smsTemplate || '', callTemplate: link.callTemplate || '', approveTemplate: link.approveTemplate || '',
+    defaults: { sms: DEFAULT_SMS, call: DEFAULT_CALL, approve: DEFAULT_APPROVE },
+    twilio: twilio.status(),
+  };
 };
 
 router.get('/admin/:eventId/link', auth, async (req, res) => {
@@ -142,6 +195,8 @@ router.put('/admin/:eventId/link', auth, async (req, res) => {
     const link = await ensureLink(req.params.eventId);
     if (typeof req.body.enabled === 'boolean') link.enabled = req.body.enabled;
     if (typeof req.body.autoApprove === 'boolean') link.autoApprove = req.body.autoApprove;
+    ['smsOnRegister', 'callOnRegister', 'smsOnApprove'].forEach(k => { if (typeof req.body[k] === 'boolean') link[k] = req.body[k]; });
+    ['smsTemplate', 'callTemplate', 'approveTemplate'].forEach(k => { if (typeof req.body[k] === 'string') link[k] = req.body[k].trim().slice(0, 400); });
     await link.save();
     res.json(await linkJson(link));
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -181,6 +236,7 @@ router.post('/admin/registration/:id/approve', auth, async (req, res) => {
       if (reg.statsSource === 'none') reg.statsSource = 'admin';
     }
     await reg.save();
+    setImmediate(() => notify(reg, event, 'approved'));
     res.json({ registration: reg, player });
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
@@ -203,6 +259,22 @@ router.delete('/admin/registration/:id', auth, async (req, res) => {
     if (reg.status === 'Approved') return res.status(400).json({ error: 'Approved players are managed on the Players page' });
     await reg.deleteOne();
     res.json({ ok: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// send or resend a message by hand (SMS or call, "registered" or "approved" text)
+router.post('/admin/registration/:id/notify', auth, async (req, res) => {
+  try {
+    const { channel, kind } = req.body;
+    if (!['sms', 'call'].includes(channel)) return res.status(400).json({ error: 'Choose sms or call' });
+    if (!twilio.status().configured) return res.status(422).json({ error: 'Twilio is not configured on the server' });
+    const reg = await PlayerRegistration.findById(req.params.id);
+    if (!reg) return res.status(404).json({ error: 'Registration not found' });
+    const [event, link] = await Promise.all([AuctionEvent.findById(reg.auctionEvent), RegistrationLink.findOne({ auctionEvent: reg.auctionEvent })]);
+    if (!event || !link) return res.status(404).json({ error: 'Auction not found' });
+    const entry = await sendOne(reg, link, event, channel, kind === 'approved' ? 'approved' : 'registered');
+    if (entry.status === 'failed') return res.status(422).json({ error: entry.error });
+    res.json(entry);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
