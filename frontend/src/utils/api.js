@@ -11,6 +11,18 @@ const handle = async (res) => {
   return res.json();
 };
 
+/* for the public pages (team portal, registration): a 401 must not touch the admin login */
+const handleSoft = async (res) => {
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: res.statusText }));
+    const e = new Error(err.error || 'Request failed');
+    e.status = res.status;
+    throw e;
+  }
+  return res.json();
+};
+const teamHeaders = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('team_token') || ''}` });
+
 const authHeaders = (extra = {}) => ({
   'Content-Type': 'application/json',
   Authorization: `Bearer ${getToken()}`,
@@ -66,6 +78,28 @@ export const api = {
   markUnsold: (sessionId) => fetch(`${BASE}/auction/unsold`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId }) }).then(handle),
   pauseAuction: (sessionId) => fetch(`${BASE}/auction/pause`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId }) }).then(handle),
   undoBid: (sessionId) => fetch(`${BASE}/auction/undo-bid`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId }) }).then(handle),
+
+  // Team portal (team code login)
+  teamLogin: (code) => fetch(`${BASE}/events/portal/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then(handleSoft),
+  teamMe: () => fetch(`${BASE}/events/portal/me`, { headers: teamHeaders() }).then(handleSoft),
+  teamLogout: () => fetch(`${BASE}/events/portal/logout`, { method: 'POST', headers: teamHeaders() }).then(handleSoft).catch(() => {}),
+  // Team codes (admin)
+  getTeamCodes: (eventId) => fetch(`${BASE}/events/portal/admin/${eventId}/codes`, { headers: authHeaders() }).then(handle),
+  regenTeamCode: (teamId) => fetch(`${BASE}/events/portal/admin/team/${teamId}/regenerate`, { method: 'POST', headers: authHeaders() }).then(handle),
+  setTeamAccess: (teamId, enabled) => fetch(`${BASE}/events/portal/admin/team/${teamId}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ enabled }) }).then(handle),
+
+  // Player self registration (public link)
+  getRegisterInfo: (token) => fetch(`${BASE}/events/register/public/${token}`).then(handleSoft),
+  submitRegistration: (token, fd) => fetch(`${BASE}/events/register/public/${token}`, { method: 'POST', body: fd }).then(handleSoft),
+  // Registration (admin)
+  getRegLink: (eventId) => fetch(`${BASE}/events/register/admin/${eventId}/link`, { headers: authHeaders() }).then(handle),
+  updateRegLink: (eventId, body) => fetch(`${BASE}/events/register/admin/${eventId}/link`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(body) }).then(handle),
+  resetRegLink: (eventId) => fetch(`${BASE}/events/register/admin/${eventId}/link/reset`, { method: 'POST', headers: authHeaders() }).then(handle),
+  getRegistrations: (eventId, status) => fetch(`${BASE}/events/register/admin/${eventId}/list${status ? `?status=${status}` : ''}`, { headers: authHeaders() }).then(handle),
+  approveRegistration: (id, body) => fetch(`${BASE}/events/register/admin/registration/${id}/approve`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body || {}) }).then(handle),
+  rejectRegistration: (id) => fetch(`${BASE}/events/register/admin/registration/${id}/reject`, { method: 'POST', headers: authHeaders() }).then(handle),
+  deleteRegistration: (id) => fetch(`${BASE}/events/register/admin/registration/${id}`, { method: 'DELETE', headers: authHeaders() }).then(handle),
+  fetchRegStats: (id) => fetch(`${BASE}/events/register/admin/registration/${id}/fetch-stats`, { method: 'POST', headers: authHeaders() }).then(handle),
 
   // Seed (admin)
   seedDemo: () => fetch(`${BASE}/seed/demo`, { method: 'POST', headers: authHeaders() }).then(handle),
