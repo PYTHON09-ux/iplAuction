@@ -2,6 +2,8 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { api, formatCurrency, ROLE_COLORS, sponsorImg } from '../utils/api';
 import { ANNOUNCE_SECONDS } from '../utils/announce';
 import ChatPanel from '../components/ChatPanel.jsx';
+import TeamPortal from './TeamPortal.jsx';
+import RegisterPage from './RegisterPage.jsx';
 
 /* ───────────────────────── helpers ───────────────────────── */
 
@@ -929,7 +931,7 @@ function IdleStage({ event, sponsors, last, fullscreen, paused, player, bid, tea
 
 /* ───────────────────────── page ───────────────────────── */
 
-export default function ViewerPage({ token }) {
+function ViewerMain({ token }) {
   useInjectedStyles();
 
   const rootRef = useRef(null);
@@ -1353,4 +1355,15 @@ export default function ViewerPage({ token }) {
       )}
     </div>
   );
+}
+
+/* The viewer address also carries the two public pages, so no router change is needed:
+   /viewer/team                 -> team portal (login with the team code)
+   /viewer/register-<TOKEN>     -> player self registration
+   anything else                -> the live auction viewer */
+export default function ViewerPage({ token }) {
+  const t = String(token || '');
+  if (t.toLowerCase() === 'team') return <TeamPortal />;
+  if (/^register-/i.test(t)) return <RegisterPage token={t.replace(/^register-/i, '').toUpperCase()} />;
+  return <ViewerMain token={token} />;
 }
