@@ -12,11 +12,19 @@ import Auction from './pages/Auction';
 import History from './pages/History';
 import Settings from './pages/Settings';
 import ViewerPage from './pages/ViewerPage';
+import RegisterPage from './pages/RegisterPage';
 
 // Detect if we're on a viewer route: /viewer/TOKEN
 function getViewerToken() {
   const path = window.location.pathname;
   const match = path.match(/^\/viewer\/([A-Z0-9]+)$/i);
+  return match ? match[1].toUpperCase() : null;
+}
+
+// Detect the player registration route: /viewer/register-TOKEN
+function getRegisterToken() {
+  const path = window.location.pathname;
+  const match = path.match(/^\/viewer\/register-([A-Z0-9]+)\/?$/i);
   return match ? match[1].toUpperCase() : null;
 }
 
@@ -60,6 +68,12 @@ function AdminApp() {
 
 export default function App() {
   const viewerToken = getViewerToken();
+  const registerToken = getRegisterToken();
+
+  // Public player registration: no auth, no sidebar, no AppProvider needed
+   if (registerToken) {
+    return <RegisterPage token={registerToken} />;
+  }
 
   // Viewer mode: no auth, no sidebar
   if (viewerToken) {
