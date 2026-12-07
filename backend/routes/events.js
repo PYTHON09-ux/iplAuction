@@ -44,6 +44,10 @@ function pickEventFields(body = {}) {
 
 /* ───────────────────────── routes ───────────────────────── */
 
+// team portal (/api/events/portal/...) and player self registration (/api/events/register/...)
+router.use('/portal', require('./teamPortal'));
+router.use('/register', require('./registration'));
+
 // GET all auction events (public list)
 router.get('/', async (req, res) => {
   try {
