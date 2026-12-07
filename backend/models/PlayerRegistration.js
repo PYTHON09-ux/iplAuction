@@ -23,6 +23,15 @@ const registrationSchema = new mongoose.Schema({
   statsSource: { type: String, enum: ['none', 'cricheroes', 'admin'], default: 'none' },
   status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending', index: true },
   player: { type: mongoose.Schema.Types.ObjectId, ref: 'Player', default: null },
+  notifications: [{
+    channel: { type: String, enum: ['sms', 'call'] },
+    kind: { type: String, enum: ['registered', 'approved'] },
+    status: { type: String, enum: ['sent', 'failed'] },
+    sid: String,
+    error: String,
+    at: { type: Date, default: Date.now },
+    _id: false,
+  }],
 }, { timestamps: true });
 
 module.exports = mongoose.model('PlayerRegistration', registrationSchema);
