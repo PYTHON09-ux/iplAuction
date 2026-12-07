@@ -1,0 +1,160 @@
+import { useEffect, useState } from 'react';
+import { useApp } from '../context/AppContext';
+import { api, formatCurrency } from '../utils/api';
+
+const initials = (n = '') => n.split(' ').map(w => w[0]).filter(Boolean).join('').slice(0, 2).toUpperCase();
+const btn = { background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 8, padding: '7px 11px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', fontFamily: "'Exo 2',sans-serif" };
+const field = { background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 7, padding: '6px 8px', fontSize: '0.8rem', width: '100%', minWidth: 0, outline: 'none' };
+
+/* one pending registration with its approve controls */
+function RegCard({ r, defaultBase, onApprove, onReject, onDelete, onStats }) {
+  const [base, setBase] = useState(defaultBase);
+  const [st, setSt] = useState({ matches: r.stats?.matches || 0, runs: r.stats?.runs || 0, wickets: r.stats?.wickets || 0, average: r.stats?.average || 0 });
+  const [busy, setBusy] = useState(false);
+  const pending = r.status === 'Pending';
+
+  const fetchStats = async () => {
+    setBusy(true);
+    const s = await onStats(r);
+    if (s) setSt(s);
+    setBusy(false);
+  };
+
+  return (
+    <div style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 12, padding: 12 }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        <div style={{ width: 54, height: 54, borderRadius: '50%', overflow: 'hidden', background: 'var(--bg3)', flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>
+          {r.imageUrl ? <img src={r.imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials(r.name)}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: '0.95rem', lineHeight: 1.45, overflowWrap: 'anywhere' }}>{r.name}</div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text2)', lineHeight: 1.5 }}>
+            {[r.role, r.battingStyle, r.bowlingStyle, r.age && `Age ${r.age}`, r.jerseyNumber != null && `#${r.jerseyNumber}`].filter(Boolean).join(', ')}
+          </div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text3)' }}>📞 {r.mobile}</div>
+        </div>
+        {!pending && <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 99, background: r.status === 'Approved' ? 'rgba(22,217,117,.14)' : 'rgba(240,74,74,.14)', color: r.status === 'Approved' ? 'var(--green)' : 'var(--red)' }}>{r.status}</span>}
+      </div>
+
+      {pending && (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(86px,1fr))', gap: 8, marginTop: 10 }}>
+            {[['Base price', base, setBase], ['Matches', st.matches, v => setSt(s => ({ ...s, matches: v }))], ['Runs', st.runs, v => setSt(s => ({ ...s, runs: v }))], ['Wickets', st.wickets, v => setSt(s => ({ ...s, wickets: v }))], ['Average', st.average, v => setSt(s => ({ ...s, average: v }))]].map(([l, v, set]) => (
+              <label key={l} style={{ fontSize: '0.64rem', color: 'var(--text3)', fontWeight: 700 }}>{l}
+                <input type="number" min="0" style={{ ...field, marginTop: 3 }} value={v} onChange={e => set(e.target.value)} />
+              </label>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            <button style={{ ...btn, background: 'var(--accent)', color: '#000', borderColor: 'var(--accent)' }} onClick={() => onApprove(r, { basePrice: Number(base), stats: { matches: Number(st.matches), runs: Number(st.runs), wickets: Number(st.wickets), average: Number(st.average) } })}>✅ Approve and add player</button>
+            <button style={btn} onClick={fetchStats} disabled={busy}>{busy ? 'Fetching…' : '📊 Fetch stats'}</button>
+            <button style={{ ...btn, color: 'var(--red)' }} onClick={() => onReject(r)}>Reject</button>
+          </div>
+        </>
+      )}
+      {r.status === 'Rejected' && <div style={{ marginTop: 8 }}><button style={{ ...btn, color: 'var(--red)' }} onClick={() => onDelete(r)}>Delete</button></div>}
+    </div>
+  );
+}
+
+/* Admin panel: the public self-registration link and the incoming registrations. */
+export default function RegistrationManager() {
+  const { activeEvent, showToast, refreshStats } = useApp();
+  const [link, setLink] = useState(null);
+  const [regs, setRegs] = useState([]);
+  const [tab, setTab] = useState('Pending');
+
+  const eventId = activeEvent?._id;
+  const url = link ? `${window.location.origin}/viewer/register-${link.token}` : '';
+
+  const load = async () => {
+    if (!eventId) { setLink(null); setRegs([]); return; }
+    try {
+      const [l, list] = await Promise.all([api.getRegLink(eventId), api.getRegistrations(eventId)]);
+      setLink(l); setRegs(list);
+    } catch (e) { showToast(e.message, 'error'); }
+  };
+  useEffect(() => {
+    load();
+    const id = setInterval(load, 15000);       // new sign-ups appear without a refresh
+    return () => clearInterval(id);
+  }, [eventId]); // eslint-disable-line
+
+  const update = async (body) => {
+    try { setLink(await api.updateRegLink(eventId, body)); } catch (e) { showToast(e.message, 'error'); }
+  };
+
+  const reset = async () => {
+    if (!window.confirm('Make a new registration link? The current link stops working straight away.')) return;
+    try { setLink(await api.resetRegLink(eventId)); showToast('New link ready'); } catch (e) { showToast(e.message, 'error'); }
+  };
+
+  const approve = async (r, body) => {
+    try {
+      await api.approveRegistration(r._id, body);
+      showToast(`${r.name} added to the auction`);
+      await load();
+      refreshStats?.({ auctionEvent: eventId });
+    } catch (e) { showToast(e.message, 'error'); }
+  };
+  const reject = async (r) => { try { await api.rejectRegistration(r._id); await load(); } catch (e) { showToast(e.message, 'error'); } };
+  const remove = async (r) => { try { await api.deleteRegistration(r._id); await load(); } catch (e) { showToast(e.message, 'error'); } };
+  const stats = async (r) => {
+    try { const x = await api.fetchRegStats(r._id); showToast('Stats filled in'); return x.stats; }
+    catch (e) { showToast(e.message, 'error'); return null; }
+  };
+
+  const shown = regs.filter(r => r.status === tab);
+  const counts = link?.counts || { Pending: 0, Approved: 0, Rejected: 0 };
+
+  return (
+    <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 16 }}>
+      <div style={{ fontFamily: 'Rajdhani,sans-serif', fontSize: '1.05rem', fontWeight: 700, marginBottom: 4 }}>Player registration</div>
+      <div style={{ fontSize: '0.74rem', color: 'var(--text3)', marginBottom: 12, lineHeight: 1.5 }}>
+        Players open the link, add their photo and details, and show up here for you to approve.
+      </div>
+
+      {link && (
+        <>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 10px', marginBottom: 10, opacity: link.enabled ? 1 : 0.65 }}>
+            <span style={{ flex: 1, minWidth: 0, fontFamily: 'monospace', fontSize: '0.74rem', color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{url}</span>
+            <button style={btn} onClick={() => navigator.clipboard.writeText(url).then(() => showToast('Registration link copied')).catch(() => showToast(url, 'info'))}>📋 Copy</button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
+            <button style={{ ...btn, background: link.enabled ? 'rgba(22,217,117,.14)' : 'var(--bg3)', color: link.enabled ? 'var(--green)' : 'var(--text)' }} onClick={() => update({ enabled: !link.enabled })}>
+              {link.enabled ? '● Link is ON, tap to turn off' : '○ Link is OFF, tap to turn on'}
+            </button>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: 'var(--text2)', cursor: 'pointer' }}>
+              <input type="checkbox" checked={link.autoApprove} onChange={e => update({ autoApprove: e.target.checked })} />
+              Add players without my approval
+            </label>
+            <button style={{ ...btn, marginLeft: 'auto' }} onClick={reset}>🔄 New link</button>
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+            {['Pending', 'Approved', 'Rejected'].map(t => (
+              <button key={t} onClick={() => setTab(t)} style={{ ...btn, flex: 1, background: tab === t ? 'var(--accent)' : 'var(--bg3)', color: tab === t ? '#000' : 'var(--text)', borderColor: tab === t ? 'var(--accent)' : 'var(--border)' }}>
+                {t} ({counts[t] ?? 0})
+              </button>
+            ))}
+          </div>
+
+          {shown.length === 0 ? (
+            <div style={{ color: 'var(--text3)', fontSize: '0.82rem', textAlign: 'center', padding: '14px 0' }}>
+              {tab === 'Pending' ? 'No registrations waiting' : `Nothing ${tab.toLowerCase()} yet`}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {shown.map(r => (
+                <RegCard key={r._id} r={r} defaultBase={activeEvent?.defaultBasePrice || 0} onApprove={approve} onReject={reject} onDelete={remove} onStats={stats} />
+              ))}
+            </div>
+          )}
+          <div style={{ fontSize: '0.7rem', color: 'var(--text3)', marginTop: 10, lineHeight: 1.5 }}>
+            Base price starts at {formatCurrency(activeEvent?.defaultBasePrice || 0)}, the auction default. "Fetch stats" works only when the server is connected to a stats service; otherwise type the numbers in.
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

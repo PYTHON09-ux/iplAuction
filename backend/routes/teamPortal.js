@@ -1,0 +1,173 @@
+const express = require('express');
+const crypto = require('crypto');
+const router = express.Router();
+const Team = require('../models/Team');
+const Player = require('../models/Player');
+const AuctionEvent = require('../models/AuctionEvent');
+const AuctionSession = require('../models/AuctionSession');
+const TeamAccess = require('../models/TeamAccess');
+const auth = require('../middleware/auth');
+const rateLimit = require('../utils/rateLimit');
+
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0 O 1 I, easy to read out loud
+const SESSION_MS = 24 * 60 * 60 * 1000;
+
+const genCode = (len = 6) => Array.from({ length: len }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
+async function uniqueCode() {
+  for (let i = 0; i < 10; i++) {
+    const c = genCode();
+    if (!(await TeamAccess.exists({ code: c }))) return c;
+  }
+  return genCode(8);
+}
+
+/* ───────── team session check ───────── */
+async function teamAuth(req, res, next) {
+  try {
+    const h = req.headers.authorization || '';
+    const token = h.startsWith('Bearer ') ? h.slice(7) : '';
+    if (!token) return res.status(401).json({ error: 'Please log in with your team code' });
+    const access = await TeamAccess.findOne({ 'sessions.token': token });
+    const s = access?.sessions.find(x => x.token === token);
+    if (!access || !access.enabled || !s || Date.now() - new Date(s.createdAt).getTime() > SESSION_MS) {
+      return res.status(401).json({ error: 'Your session ended. Please log in again' });
+    }
+    req.access = access;
+    req.sessionToken = token;
+    next();
+  } catch (err) { res.status(500).json({ error: err.message }); }
+}
+
+/* ───────── public: login with the team code ───────── */
+router.post('/login', rateLimit(15, 10 * 60 * 1000), async (req, res) => {
+  try {
+    const code = String(req.body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!code) return res.status(400).json({ error: 'Enter your team code' });
+    const access = await TeamAccess.findOne({ code });
+    if (!access || !access.enabled) return res.status(401).json({ error: 'This code is not valid, or access is switched off' });
+    const team = await Team.findById(access.team).select('name shortName color logo');
+    if (!team) return res.status(401).json({ error: 'Team not found' });
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const live = access.sessions.filter(s => Date.now() - new Date(s.createdAt).getTime() < SESSION_MS);
+    access.sessions = [...live, { token, createdAt: new Date() }].slice(-10);
+    await access.save();
+    res.json({ token, team });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.post('/logout', teamAuth, async (req, res) => {
+  try {
+    req.access.sessions = req.access.sessions.filter(s => s.token !== req.sessionToken);
+    await req.access.save();
+    res.json({ ok: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+/* ───────── team: everything the team screen needs ───────── */
+router.get('/me', teamAuth, async (req, res) => {
+  try {
+    const team = await Team.findById(req.access.team).populate('players', 'name role imageUrl soldPrice');
+    if (!team) return res.status(404).json({ error: 'Team not found' });
+    const event = await AuctionEvent.findById(team.auctionEvent).select('name logo season defaultBasePrice minBidIncrement');
+
+    const [available, session] = await Promise.all([
+      Player.find({ auctionEvent: team.auctionEvent, status: 'Available' })
+        .select('name role basePrice imageUrl battingStyle bowlingStyle age stats auctionOrder')
+        .sort('auctionOrder createdAt'),
+      AuctionSession.findOne({ auctionEvent: team.auctionEvent, status: { $in: ['Active', 'Paused'] } })
+        .populate('player', 'name role imageUrl basePrice stats battingStyle bowlingStyle age'),
+    ]);
+
+    const base = event?.defaultBasePrice || 0;                  // same rule the auction uses when it checks a bid
+    const have = team.players.length;
+    const needed = Math.max(0, team.maxPlayers - have);
+    const reserve = needed > 0 ? (needed - 1) * base : 0;
+    const maxBid = needed > 0 ? Math.max(0, team.remainingBudget - reserve) : 0;
+
+    const prices = available.map(p => p.basePrice || 0).sort((a, b) => a - b);
+    const cheapest = prices.slice(0, needed);
+    const minToComplete = cheapest.reduce((s, v) => s + v, 0);
+    const spent = team.budget - team.remainingBudget;
+
+    const squad = team.players.map(p => p.toObject()).sort((a, b) => (b.soldPrice || 0) - (a.soldPrice || 0));
+
+    let live = null;
+    if (session?.player) {
+      const youLead = !!session.currentBidTeam && String(session.currentBidTeam) === String(team._id);
+      live = {
+        status: session.status,
+        player: session.player,
+        currentBid: session.currentBid,
+        basePrice: session.basePrice,
+        bids: session.bids.length,
+        leadingTeam: session.currentBidTeamName || null,
+        youLead,
+        canBid: session.status === 'Active' && !youLead && needed > 0 && maxBid > session.currentBid,
+      };
+    }
+
+    res.json({
+      team: { _id: team._id, name: team.name, shortName: team.shortName, color: team.color, logo: team.logo },
+      event: event ? { name: event.name, logo: event.logo, season: event.season } : null,
+      purse: { budget: team.budget, remaining: team.remainingBudget, spent },
+      squad: { max: team.maxPlayers, have, needed, players: squad },
+      bidPower: {
+        maxBid,
+        reserve,
+        reservedSlots: Math.max(0, needed - 1),
+        baseForReserve: base,
+        minToComplete,                                   // cheapest way to fill the empty slots from available players
+        spareAfterMinimum: team.remainingBudget - minToComplete,
+        availableCount: available.length,
+        notEnoughPlayers: available.length < needed,
+        cheapestBase: prices[0] ?? 0,
+        averageBase: prices.length ? Math.round(prices.reduce((s, v) => s + v, 0) / prices.length) : 0,
+      },
+      live,
+      upcoming: available.map(p => ({ ...p.toObject(), affordable: needed > 0 && (p.basePrice || 0) <= maxBid })),
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+/* ───────── admin: manage the codes ───────── */
+router.get('/admin/:eventId/codes', auth, async (req, res) => {
+  try {
+    const teams = await Team.find({ auctionEvent: req.params.eventId }).select('name shortName color logo');
+    const existing = await TeamAccess.find({ team: { $in: teams.map(t => t._id) } });
+    const byTeam = new Map(existing.map(a => [String(a.team), a]));
+    const out = [];
+    for (const t of teams) {
+      let a = byTeam.get(String(t._id));
+      if (!a) a = await TeamAccess.create({ team: t._id, auctionEvent: req.params.eventId, code: await uniqueCode() });
+      out.push({ teamId: t._id, name: t.name, shortName: t.shortName, color: t.color, logo: t.logo, code: a.code, enabled: a.enabled, loggedIn: a.sessions.length });
+    }
+    res.json(out);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.post('/admin/team/:teamId/regenerate', auth, async (req, res) => {
+  try {
+    const a = await TeamAccess.findOne({ team: req.params.teamId });
+    if (!a) return res.status(404).json({ error: 'Open the codes list first' });
+    a.code = await uniqueCode();
+    a.sessions = [];                    // everybody using the old code is logged out
+    await a.save();
+    res.json({ teamId: a.team, code: a.code, enabled: a.enabled });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.put('/admin/team/:teamId', auth, async (req, res) => {
+  try {
+    const a = await TeamAccess.findOne({ team: req.params.teamId });
+    if (!a) return res.status(404).json({ error: 'Open the codes list first' });
+    if (typeof req.body.enabled === 'boolean') {
+      a.enabled = req.body.enabled;
+      if (!a.enabled) a.sessions = [];
+    }
+    await a.save();
+    res.json({ teamId: a.team, code: a.code, enabled: a.enabled });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+module.exports = router;
