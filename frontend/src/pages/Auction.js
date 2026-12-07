@@ -137,6 +137,7 @@ export default function Auction() {
     const team = teams.find(t => t._id === selectedTeam);
     if (!team) return showToast('Team not found', 'error');
     const remainingSlots = team.maxPlayers - team.players.length;
+    if (remainingSlots <= 0) { showToast(`❌ ${team.name} already has a full squad`, 'error'); return; }
     const minBasePrice = activeEvent?.defaultBasePrice || 0;
     const reservedBudget = (remainingSlots - 1) * minBasePrice;
     const effectiveMaxBid = team.remainingBudget - reservedBudget;
