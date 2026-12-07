@@ -9,11 +9,12 @@ const auth = require('../middleware/auth');
 const rateLimit = require('../utils/rateLimit');
 const { uploadAuction } = require('../middleware/cloudinary');
 const { lookupStats } = require('../services/cricheroes');
-const twilio = require('../services/twilio');
+const email = require('../services/email');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROLES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
 const BATTING = ['Right-Hand', 'Left-Hand'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const genToken = (len = 8) => Array.from({ length: len }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
 async function uniqueToken() {
@@ -65,25 +66,24 @@ async function createPlayer(reg, event, o = {}) {
   return player;
 }
 
-/* ───────────── messages through Twilio ───────────── */
+/* ───────────── emails to the player ───────────── */
 
-const DEFAULT_SMS = 'Hi {name}, your player registration for {event} is received. The organisers will confirm it shortly. Thank you!';
-const DEFAULT_CALL = 'Hello {name}. This is a message from {event}. Your player registration is complete. The organisers will confirm it shortly. Thank you.';
-const DEFAULT_APPROVE = 'Hi {name}, you are now in the {event} player list. All the best!';
+const DEFAULT_REGISTER = 'Hi {name},\n\nYour player registration for {event} is received. The organisers will confirm it shortly.\n\nThank you!';
+const DEFAULT_APPROVE = 'Hi {name},\n\nYou are now in the {event} player list. All the best!';
+const SUBJECT_REGISTER = 'Registration received: {event}';
+const SUBJECT_APPROVE = 'You are in the player list: {event}';
 
-function textFor(link, channel, kind, vars) {
-  if (kind === 'approved') return twilio.render(link.approveTemplate || DEFAULT_APPROVE, vars);
-  if (channel === 'call') return twilio.render(link.callTemplate || DEFAULT_CALL, vars);
-  return twilio.render(link.smsTemplate || DEFAULT_SMS, vars);
-}
-
-// sends one message and writes the result on the registration, so the admin can see it
-async function sendOne(reg, link, event, channel, kind) {
-  const entry = { channel, kind, status: 'sent', at: new Date() };
+// sends one email and writes the result on the registration, so the admin can see it
+async function sendOne(reg, link, event, kind) {
+  const entry = { channel: 'email', kind, status: 'sent', at: new Date() };
   try {
-    const text = textFor(link, channel, kind, { name: reg.name, event: event.name });
-    const r = channel === 'call' ? await twilio.makeCall(reg.mobile, text) : await twilio.sendSms(reg.mobile, text);
-    entry.sid = r.sid;
+    if (!reg.email) throw new Error('This player has no email address');
+    const vars = { name: reg.name, event: event.name };
+    const approved = kind === 'approved';
+    const body = approved ? (link.approveTemplate || DEFAULT_APPROVE) : (link.registerTemplate || DEFAULT_REGISTER);
+    const subject = email.render(approved ? SUBJECT_APPROVE : SUBJECT_REGISTER, vars);
+    const r = await email.sendEmail(reg.email, subject, email.render(body, vars));
+    entry.sid = r.id;
   } catch (e) {
     entry.status = 'failed';
     entry.error = String(e.message || 'Failed').slice(0, 200);
@@ -92,19 +92,15 @@ async function sendOne(reg, link, event, channel, kind) {
   return entry;
 }
 
-// the automatic messages; never blocks or breaks the registration itself
+// the automatic emails; never blocks or breaks the registration itself
 async function notify(reg, event, kind) {
   try {
-    if (!twilio.status().configured) return;
+    if (!email.status().configured || !reg.email) return;
     const link = await RegistrationLink.findOne({ auctionEvent: reg.auctionEvent });
     if (!link) return;
-    if (kind === 'registered') {
-      if (link.smsOnRegister) await sendOne(reg, link, event, 'sms', 'registered');
-      if (link.callOnRegister) await sendOne(reg, link, event, 'call', 'registered');
-    } else if (kind === 'approved' && link.smsOnApprove) {
-      await sendOne(reg, link, event, 'sms', 'approved');
-    }
-  } catch (e) { console.error('Registration message error:', e.message); }
+    if (kind === 'registered' && link.emailOnRegister) await sendOne(reg, link, event, 'registered');
+    if (kind === 'approved' && link.emailOnApprove) await sendOne(reg, link, event, 'approved');
+  } catch (e) { console.error('Registration email error:', e.message); }
 }
 
 /* ───────────── public (the link players open) ───────────── */
@@ -132,6 +128,8 @@ router.post('/public/:token', rateLimit(12, 60 * 60 * 1000), uploadPhoto, async 
     if (!name) return res.status(400).json({ error: 'Please enter your name' });
     const mobile = String(b.mobile || '').replace(/\D/g, '').slice(-10);
     if (!/^[6-9]\d{9}$/.test(mobile)) return res.status(400).json({ error: 'Enter a valid 10 digit mobile number' });
+    const mail = clean(b.email, 120).toLowerCase();
+    if (!EMAIL_RE.test(mail)) return res.status(400).json({ error: 'Enter a valid email address' });
     if (!ROLES.includes(b.role)) return res.status(400).json({ error: 'Choose your playing role' });
     const file = photoFile(req);
     if (!file) return res.status(400).json({ error: 'Please add your photo' });
@@ -144,6 +142,7 @@ router.post('/public/:token', rateLimit(12, 60 * 60 * 1000), uploadPhoto, async 
       auctionEvent: event._id,
       name,
       mobile,
+      email: mail,
       role: b.role,
       battingStyle: BATTING.includes(b.battingStyle) ? b.battingStyle : 'Right-Hand',
       bowlingStyle: clean(b.bowlingStyle, 30) || 'Right-Arm',
@@ -178,10 +177,10 @@ const linkJson = async (link) => {
   counts.forEach(x => { c[x._id] = x.n; });
   return {
     token: link.token, enabled: link.enabled, autoApprove: link.autoApprove, counts: c,
-    smsOnRegister: link.smsOnRegister, callOnRegister: link.callOnRegister, smsOnApprove: link.smsOnApprove,
-    smsTemplate: link.smsTemplate || '', callTemplate: link.callTemplate || '', approveTemplate: link.approveTemplate || '',
-    defaults: { sms: DEFAULT_SMS, call: DEFAULT_CALL, approve: DEFAULT_APPROVE },
-    twilio: twilio.status(),
+    emailOnRegister: link.emailOnRegister !== false, emailOnApprove: link.emailOnApprove !== false,
+    registerTemplate: link.registerTemplate || '', approveTemplate: link.approveTemplate || '',
+    defaults: { register: DEFAULT_REGISTER, approve: DEFAULT_APPROVE },
+    email: email.status(),
   };
 };
 
@@ -195,8 +194,8 @@ router.put('/admin/:eventId/link', auth, async (req, res) => {
     const link = await ensureLink(req.params.eventId);
     if (typeof req.body.enabled === 'boolean') link.enabled = req.body.enabled;
     if (typeof req.body.autoApprove === 'boolean') link.autoApprove = req.body.autoApprove;
-    ['smsOnRegister', 'callOnRegister', 'smsOnApprove'].forEach(k => { if (typeof req.body[k] === 'boolean') link[k] = req.body[k]; });
-    ['smsTemplate', 'callTemplate', 'approveTemplate'].forEach(k => { if (typeof req.body[k] === 'string') link[k] = req.body[k].trim().slice(0, 400); });
+    ['emailOnRegister', 'emailOnApprove'].forEach(k => { if (typeof req.body[k] === 'boolean') link[k] = req.body[k]; });
+    ['registerTemplate', 'approveTemplate'].forEach(k => { if (typeof req.body[k] === 'string') link[k] = req.body[k].trim().slice(0, 1000); });
     await link.save();
     res.json(await linkJson(link));
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -262,17 +261,16 @@ router.delete('/admin/registration/:id', auth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// send or resend a message by hand (SMS or call, "registered" or "approved" text)
+// send or resend an email by hand ("registered" or "approved" text). Any "channel" in the body is ignored.
 router.post('/admin/registration/:id/notify', auth, async (req, res) => {
   try {
-    const { channel, kind } = req.body;
-    if (!['sms', 'call'].includes(channel)) return res.status(400).json({ error: 'Choose sms or call' });
-    if (!twilio.status().configured) return res.status(422).json({ error: 'Twilio is not configured on the server' });
+    if (!email.status().configured) return res.status(422).json({ error: 'Email is not configured on the server' });
     const reg = await PlayerRegistration.findById(req.params.id);
     if (!reg) return res.status(404).json({ error: 'Registration not found' });
+    if (!reg.email) return res.status(422).json({ error: 'This player has no email address' });
     const [event, link] = await Promise.all([AuctionEvent.findById(reg.auctionEvent), RegistrationLink.findOne({ auctionEvent: reg.auctionEvent })]);
     if (!event || !link) return res.status(404).json({ error: 'Auction not found' });
-    const entry = await sendOne(reg, link, event, channel, kind === 'approved' ? 'approved' : 'registered');
+    const entry = await sendOne(reg, link, event, req.body?.kind === 'approved' ? 'approved' : 'registered');
     if (entry.status === 'failed') return res.status(422).json({ error: entry.error });
     res.json(entry);
   } catch (err) { res.status(500).json({ error: err.message }); }

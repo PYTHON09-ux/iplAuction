@@ -1,11 +1,12 @@
 const mongoose = require('mongoose');
 
-// A player's self registration. The mobile number lives only here (admin only),
+// A player's self registration. The mobile number and email live only here (admin only),
 // the Player collection stays public-safe.
 const registrationSchema = new mongoose.Schema({
   auctionEvent: { type: mongoose.Schema.Types.ObjectId, ref: 'AuctionEvent', required: true, index: true },
   name: { type: String, required: true, trim: true },
   mobile: { type: String, required: true },
+  email: { type: String, default: '', trim: true, lowercase: true },
   role: { type: String, enum: ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'], required: true },
   battingStyle: { type: String, enum: ['Right-Hand', 'Left-Hand'], default: 'Right-Hand' },
   bowlingStyle: { type: String, default: 'Right-Arm' },
@@ -24,7 +25,8 @@ const registrationSchema = new mongoose.Schema({
   status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending', index: true },
   player: { type: mongoose.Schema.Types.ObjectId, ref: 'Player', default: null },
   notifications: [{
-    channel: { type: String, enum: ['sms', 'call'] },
+    // 'sms' and 'call' stay in the list only so older records still save
+    channel: { type: String, enum: ['email', 'sms', 'call'] },
     kind: { type: String, enum: ['registered', 'approved'] },
     status: { type: String, enum: ['sent', 'failed'] },
     sid: String,

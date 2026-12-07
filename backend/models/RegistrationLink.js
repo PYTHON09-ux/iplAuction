@@ -6,12 +6,10 @@ const registrationLinkSchema = new mongoose.Schema({
   token: { type: String, required: true, unique: true, index: true },
   enabled: { type: Boolean, default: false },       // admin switches the link on and off
   autoApprove: { type: Boolean, default: false },   // true: registrations become players at once
-  // messages to the player (sent through Twilio when it is configured on the server)
-  smsOnRegister: { type: Boolean, default: true },
-  callOnRegister: { type: Boolean, default: false },
-  smsOnApprove: { type: Boolean, default: false },
-  smsTemplate: { type: String, default: '' },        // {name} and {event} are filled in
-  callTemplate: { type: String, default: '' },
+  // emails to the player ({name} and {event} are filled in)
+  emailOnRegister: { type: Boolean, default: true },
+  emailOnApprove: { type: Boolean, default: true },
+  registerTemplate: { type: String, default: '' },
   approveTemplate: { type: String, default: '' },
 }, { timestamps: true });
 
