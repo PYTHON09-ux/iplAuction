@@ -618,7 +618,7 @@ function IntroOverlay({ player, seconds, onDone }) {
         )}
         {player.basePrice != null && <div className="ov-base rv" style={{ '--d': '.9s' }}><span>Base price</span><b>{formatCurrency(player.basePrice)}</b></div>}
       </div>
-      <div className="ov-ctl"><ThemeBtn /></div>
+      {/* <div className="ov-ctl"><ThemeBtn /></div> */}
       <div className="ov-cd"><small>Bidding opens in</small><b>{Math.ceil(left)}s</b><i><s style={{ width: `${(left / seconds) * 100}%` }} /></i></div>
       <div className="ov-bar"><i style={{ animationDuration: `${seconds}s` }} /></div>
       <Wipe />
@@ -671,7 +671,7 @@ function ResultOverlay({ popup, onDismiss }) {
           </>
         )}
       </div>
-      {/* <div className="ov-ctl"><ThemeBtn /></div> */}
+      <div className="ov-ctl"><ThemeBtn /></div>
       <div className="ov-bar"><i style={{ animationDuration: `${RESULT_MS / 1000}s` }} /></div>
       <Wipe />
     </div>
@@ -1244,7 +1244,8 @@ function ViewerMain({ token }) {
       </div>
       {!fullscreen && <div className="vp-clock">{lastUpdated?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</div>}
       {!fullscreen && installEvt && !isPopout && <button className="vp-ibtn vp-hide-m" onClick={install} title="Install as app" aria-label="Install as app"><Icon name="install" /></button>}
-      {!fullscreen && !isPopout && <button className="vp-ibtn vp-hide-m" onClick={popOut} title="Open in separate window" aria-label="Open in separate window"><Icon name="popout" /></button>}
+      {!fullscreen && !isPopout && <button className="vp-i
+      btn vp-hide-m" onClick={popOut} title="Open in separate window" aria-label="Open in separate window"><Icon name="popout" /></button>}
       <button className="vp-ibtn" onClick={toggleFullscreen} title={fullscreen ? 'Exit full screen' : 'Full screen'} aria-label="Full screen"><Icon name={fullscreen ? 'shrink' : 'expand'} /></button>
       <ThemeBtn />
     </div>
