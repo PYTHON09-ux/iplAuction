@@ -1231,7 +1231,7 @@ function ViewerMain({ token }) {
     );
   };
 
-  const toggle = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'));
+  // const toggle = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'));
   const nums = statList(p?.stats);
   const bidRows = sess?.bids?.length ? [...sess.bids].reverse().slice(0, 5) : [];
   const pre = !sess && history.length === 0 && (stats.sold + stats.unsold) === 0;   // the auction has not started yet
