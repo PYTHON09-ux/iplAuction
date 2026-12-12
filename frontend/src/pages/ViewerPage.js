@@ -136,7 +136,7 @@ const Wipe = () => <div className="wipe" aria-hidden="true"><i /></div>;
 
 /* returns the value to show and a counter that bumps when the wipe should play.
    The shown value changes half way through the wipe, while the screen is covered. */
-function useSwap(target, ms = 560) {
+function useSwap(target, ms = 480) {
   const [shown, setShown] = useState(target);
   const [wipe, setWipe] = useState(0);
   const first = useRef(true);
@@ -198,7 +198,7 @@ const CSS = `
 @keyframes hatchMove{to{transform:translateX(30.9px)}}
 @keyframes driftA{to{transform:translate(16%,12%)}}
 @keyframes driftB{to{transform:translate(-14%,-10%)}}
-@keyframes wipePass{0%{transform:translateX(0) skewX(-14deg)}44%,56%{transform:translateX(100%) skewX(-14deg)}100%{transform:translateX(200%) skewX(-14deg)}}
+@keyframes wipePass{from{transform:translate3d(0,0,0) skewX(-14deg)}to{transform:translate3d(200%,0,0) skewX(-14deg)}}
 @keyframes rollUp{to{transform:translateY(-50%)}}
 @keyframes rollLeft{to{transform:translateX(-50%)}}
 @keyframes barDown{from{width:100%}to{width:0}}
@@ -217,7 +217,7 @@ const CSS = `
 
 /* ── transition wipe ── */
 .wipe{position:absolute;inset:0;z-index:30;overflow:hidden;pointer-events:none}
-.wipe i{position:absolute;top:-6%;bottom:-6%;left:-150%;width:150%;background:linear-gradient(100deg,#060e26,#0f2a6b);border-right:14px solid var(--gold);animation:wipePass 1.1s cubic-bezier(.65,0,.35,1) both}
+.wipe i{position:absolute;top:-6%;bottom:-6%;left:-220%;width:220%;background:linear-gradient(100deg,#060e26,#0f2a6b);border-right:14px solid var(--gold);will-change:transform;backface-visibility:hidden;animation:wipePass 1.2s cubic-bezier(.45,.05,.55,.95) both}
 
 /* ── navy photo panel with a gold slanted edge ── */
 .pnwrap{position:relative;z-index:2;min-height:0;background:var(--gold);clip-path:polygon(0 0,100% 0,95.5% 100%,0 100%);animation:phIn .8s ease both}
@@ -233,7 +233,7 @@ const CSS = `
 .ov>*{position:relative;z-index:2}
 .ov>.scene{position:absolute;z-index:0}
 .ov>.wipe{position:absolute;z-index:30}
-.ov .rv{--base:.6s}
+.ov .rv{--base:.75s}
 .ov-body{display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,22px);padding:clamp(22px,4vw,72px) clamp(22px,4vw,72px) clamp(22px,4vw,72px) clamp(10px,1vw,20px);min-width:0}
 .kick{display:flex;align-items:center;gap:10px;font-size:clamp(11px,1.15vw,15px);font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
 .role-pill{display:inline-block;padding:5px 16px;border-radius:4px;border:1px solid var(--gold);color:var(--gold);font-size:clamp(11px,1.1vw,15px);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
@@ -857,7 +857,7 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
   }
   const idx = shown % n;
   return (
-    <div className="deck" style={{ '--base': wipe ? '.62s' : '.05s' }}>
+      <div className="deck" style={{ '--base': wipe ? '.55s' : '.05s' }}>
       {wipe > 0 && <Wipe key={wipe} />}
       <div className="slide-wrap" key={shown} style={{ display: 'contents' }}>
         {cur.t === 'id' && <IdentitySlide event={event} players={players} teams={teams} />}
