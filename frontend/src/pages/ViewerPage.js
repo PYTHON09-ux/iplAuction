@@ -671,7 +671,7 @@ function ResultOverlay({ popup, onDismiss }) {
           </>
         )}
       </div>
-      <div className="ov-ctl"><ThemeBtn /></div>
+      {/* <div className="ov-ctl"><ThemeBtn /></div> */}
       <div className="ov-bar"><i style={{ animationDuration: `${RESULT_MS / 1000}s` }} /></div>
       <Wipe />
     </div>
