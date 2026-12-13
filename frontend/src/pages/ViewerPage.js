@@ -134,9 +134,22 @@ const Scene = () => (
 /* transition: a navy panel with a gold edge sweeps across, the content changes while it covers the screen */
 const Wipe = () => <div className="wipe" aria-hidden="true"><i /></div>;
 
+function useIsMobile(q = '(max-width: 860px)') {
+  const get = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(q).matches : false);
+  const [m, setM] = useState(get);
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia(q);
+    const f = () => setM(mq.matches);
+    mq.addEventListener ? mq.addEventListener('change', f) : mq.addListener(f);
+    return () => { mq.removeEventListener ? mq.removeEventListener('change', f) : mq.removeListener(f); };
+  }, [q]);
+  return m;
+}
+
 /* returns the value to show and a counter that bumps when the wipe should play.
    The shown value changes half way through the wipe, while the screen is covered. */
-function useSwap(target, ms = 480) {
+function useSwap(target, ms = 560) {
   const [shown, setShown] = useState(target);
   const [wipe, setWipe] = useState(0);
   const first = useRef(true);
@@ -198,9 +211,7 @@ const CSS = `
 @keyframes hatchMove{to{transform:translateX(30.9px)}}
 @keyframes driftA{to{transform:translate(16%,12%)}}
 @keyframes driftB{to{transform:translate(-14%,-10%)}}
-@keyframes wipePass{from{transform:translate3d(0,0,0) skewX(-14deg)}to{transform:translate3d(200%,0,0) skewX(-14deg)}}
-@keyframes rollUp{to{transform:translateY(-50%)}}
-@keyframes rollLeft{to{transform:translateX(-50%)}}
+@keyframes wipePass{0%{transform:translateX(0) skewX(-14deg)}44%,56%{transform:translateX(100%) skewX(-14deg)}100%{transform:translateX(200%) skewX(-14deg)}}
 @keyframes barDown{from{width:100%}to{width:0}}
 @keyframes bidFlash{from{background:color-mix(in srgb,var(--gold) 38%,transparent)}to{background:transparent}}
 @media (prefers-reduced-motion:reduce){.vp *{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important}}
@@ -217,7 +228,7 @@ const CSS = `
 
 /* ── transition wipe ── */
 .wipe{position:absolute;inset:0;z-index:30;overflow:hidden;pointer-events:none}
-.wipe i{position:absolute;top:-6%;bottom:-6%;left:-220%;width:220%;background:linear-gradient(100deg,#060e26,#0f2a6b);border-right:14px solid var(--gold);will-change:transform;backface-visibility:hidden;animation:wipePass 1.2s cubic-bezier(.45,.05,.55,.95) both}
+.wipe i{position:absolute;top:-6%;bottom:-6%;left:-150%;width:150%;background:linear-gradient(100deg,#060e26,#0f2a6b);border-right:14px solid var(--gold);animation:wipePass 1.1s cubic-bezier(.65,0,.35,1) both}
 
 /* ── navy photo panel with a gold slanted edge ── */
 .pnwrap{position:relative;z-index:2;min-height:0;background:var(--gold);clip-path:polygon(0 0,100% 0,95.5% 100%,0 100%);animation:phIn .8s ease both}
@@ -233,7 +244,7 @@ const CSS = `
 .ov>*{position:relative;z-index:2}
 .ov>.scene{position:absolute;z-index:0}
 .ov>.wipe{position:absolute;z-index:30}
-.ov .rv{--base:.75s}
+.ov .rv{--base:.6s}
 .ov-body{display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,22px);padding:clamp(22px,4vw,72px) clamp(22px,4vw,72px) clamp(22px,4vw,72px) clamp(10px,1vw,20px);min-width:0}
 .kick{display:flex;align-items:center;gap:10px;font-size:clamp(11px,1.15vw,15px);font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
 .role-pill{display:inline-block;padding:5px 16px;border-radius:4px;border:1px solid var(--gold);color:var(--gold);font-size:clamp(11px,1.1vw,15px);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
@@ -247,7 +258,6 @@ const CSS = `
 .ov-base{display:inline-flex;align-items:baseline;gap:12px;align-self:flex-start;padding:8px 20px;border-radius:6px;background:var(--gold);color:#101828}
 .ov-base span{font-size:clamp(12px,1.2vw,16px);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .ov-base b{font-family:var(--disp);font-size:clamp(1.7rem,3.2vw,3.6rem);font-weight:800;line-height:1.1}
-.ov-ctl{position:absolute!important;z-index:6!important;top:clamp(12px,2.4vh,24px);left:clamp(12px,2vw,26px)}
 .ov-cd{position:absolute!important;z-index:6!important;top:clamp(12px,2.4vh,24px);right:clamp(12px,2vw,26px);min-width:160px;padding:10px 14px;border-radius:12px;background:var(--bc-card);border:1px solid var(--bc-line);backdrop-filter:blur(8px)}
 .ov-cd small{display:block;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted)}
 .ov-cd b{display:block;font-family:var(--disp);font-weight:800;font-size:clamp(1.8rem,3vw,2.8rem);line-height:1.1;font-variant-numeric:tabular-nums}
@@ -351,8 +361,6 @@ const CSS = `
 .stg>.scene{position:absolute;z-index:0}
 .stg-top{position:absolute!important;z-index:6!important;top:14px;right:16px;display:flex;align-items:center;gap:10px}
 .stg-pill{display:inline-flex;align-items:center;gap:9px;padding:7px 15px;border-radius:5px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;background:var(--pn2);color:#fff;border:1px solid var(--gold)}
-.stg-left{min-height:0;display:flex;flex-direction:column}
-.stg-roll{padding:clamp(54px,8vh,72px) clamp(12px,1.6vw,22px) clamp(12px,2vh,20px);min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--bc-line)}
 .pn.col{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:clamp(8px,1.5vh,14px);padding:clamp(54px,8vh,72px) clamp(40px,6vw,96px) clamp(16px,3vh,32px) clamp(18px,3vw,40px)}
 .pn.col>*{position:relative;z-index:1}
 .deck{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;padding:clamp(54px,8vh,76px) clamp(16px,3vw,44px) clamp(28px,4vh,44px);min-height:0;overflow:hidden}
@@ -383,22 +391,18 @@ const CSS = `
 .sp-card img{display:block;max-height:clamp(70px,24vh,250px);max-width:100%;object-fit:contain}
 .sp-card .mono{width:clamp(110px,16vh,190px);height:clamp(110px,16vh,190px);border-radius:16px;font-size:clamp(3rem,7vh,5.5rem)}
 .sp-nm{font-family:var(--disp);font-weight:800;line-height:1.12;font-size:clamp(2.2rem,5vw,5.2rem);overflow-wrap:anywhere;padding-block:.04em}
+.pl-count{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted);margin-top:-6px}
+.pl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.4vh,14px);width:100%;max-width:1100px}
+.pl-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;border-radius:12px;background:var(--bc-card);border:1px solid var(--bc-line);border-top:3px solid var(--gold);min-width:0}
+.pl-ph{width:100%;height:clamp(64px,15vh,170px);border-radius:8px;background:linear-gradient(160deg,var(--pn1),var(--pn2));display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:var(--disp);font-weight:800;font-size:1.8rem}
+.pl-ph img{max-width:100%;max-height:100%;object-fit:contain}
+.pl-card b{width:100%;font-size:clamp(.82rem,1.3vh + .4rem,1.05rem);line-height:1.5;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-card small{font-size:11px;color:var(--bc-muted)}
+.pl-price{margin-top:2px;padding:2px 10px;border-radius:4px;background:var(--gold);color:#101828;font-family:var(--disp);font-weight:800;font-size:clamp(1rem,1.8vh + .3rem,1.35rem);line-height:1.3}
 .wait{display:flex;flex-direction:column;align-items:center;gap:10px}
 .wait b{font-family:var(--disp);font-weight:800;font-size:clamp(2rem,4vw,4rem);line-height:1.2}
 .wait-ic{width:64px;height:64px;border-radius:50%;background:var(--bc-card);border:1px solid var(--bc-line);display:flex;align-items:center;justify-content:center;color:var(--gold)}
 /* rolling list of the players still to come */
-.roll{position:relative;display:flex;flex-direction:column;min-height:0;flex:1}
-.roll-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
-.roll-h b{padding:2px 10px;border-radius:4px;background:var(--gold);color:#101828}
-.roll-view{position:relative;flex:1;min-height:0;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent)}
-.roll-track{display:flex;flex-direction:column;animation:rollUp var(--rt,40s) linear infinite}
-.roll-card{display:flex;align-items:center;gap:12px;padding:9px 14px;margin-bottom:8px;border-radius:10px;background:var(--bc-card);border:1px solid var(--bc-line);flex:none}
-.roll-ph{width:clamp(46px,6.4vh,70px);height:clamp(46px,6.4vh,70px);border-radius:50%;overflow:hidden;background:linear-gradient(160deg,var(--pn1),var(--pn2));color:#fff;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem}
-.roll-ph img{width:100%;height:100%;object-fit:cover;object-position:center top}
-.roll-m{flex:1;min-width:0}
-.roll-m b{display:block;font-size:clamp(.9rem,1.5vh + .4rem,1.15rem);line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.roll-m span{font-size:12px;color:var(--bc-muted)}
-.roll-p{font-family:var(--disp);font-weight:800;font-size:clamp(1.1rem,2.2vh + .4rem,1.5rem);color:var(--gold);flex:none;line-height:1.2}
 /* last result / paused panel text */
 .rs-kick{display:flex;align-items:center;gap:9px;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
 .rs-photo{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
@@ -551,12 +555,9 @@ const CSS = `
   .pnwrap{min-height:280px;clip-path:polygon(0 0,100% 0,100% 94%,0 100%)}
   .pn{clip-path:polygon(0 0,100% 0,100% 92.5%,0 98.5%)}
   .pn.col{padding:56px 18px 24px}
-  .stg-roll{border-right:0;border-bottom:1px solid var(--bc-line);padding:56px 12px 10px;min-height:0;flex:none}
-  .roll{flex:none}
-  .roll-view{flex:none;height:92px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-  .roll-track{flex-direction:row;animation-name:rollLeft}
-  .roll-card{margin:0 8px 0 0;min-width:230px}
-  .deck{padding:22px 14px 40px;min-height:340px}
+  .deck{padding:22px 14px 40px;min-height:440px}
+  .pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pl-ph{height:clamp(70px,14vh,110px)}
   .stg-pill{font-size:10px;padding:6px 11px}
   .vp-dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:4500;gap:8px;padding:8px 12px calc(8px + var(--sab));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line2)}
   .vp-dock button{position:relative;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-size:13px;font-weight:700;cursor:pointer;min-height:46px;-webkit-tap-highlight-color:transparent}
@@ -618,7 +619,6 @@ function IntroOverlay({ player, seconds, onDone }) {
         )}
         {player.basePrice != null && <div className="ov-base rv" style={{ '--d': '.9s' }}><span>Base price</span><b>{formatCurrency(player.basePrice)}</b></div>}
       </div>
-      {/* <div className="ov-ctl"><ThemeBtn /></div> */}
       <div className="ov-cd"><small>Bidding opens in</small><b>{Math.ceil(left)}s</b><i><s style={{ width: `${(left / seconds) * 100}%` }} /></i></div>
       <div className="ov-bar"><i style={{ animationDuration: `${seconds}s` }} /></div>
       <Wipe />
@@ -671,7 +671,6 @@ function ResultOverlay({ popup, onDismiss }) {
           </>
         )}
       </div>
-      <div className="ov-ctl"><ThemeBtn /></div>
       <div className="ov-bar"><i style={{ animationDuration: `${RESULT_MS / 1000}s` }} /></div>
       <Wipe />
     </div>
@@ -736,24 +735,21 @@ function AnnounceBanner({ seconds, onDone }) {
 
 /* ───────────────────────── presentation stage (before the auction, between players, paused) ───────────────────────── */
 
-/* rolling list of the players who are still to come */
-function Roll({ players }) {
-  let list = players;
-  while (list.length && list.length < 8) list = list.concat(players);
-  const items = [...list, ...list];
+/* full slide with the players still to come, shown a page at a time */
+function PlayersSlide({ list, from, total }) {
   return (
-    <div className="roll">
-      <div className="roll-h"><span>Players in the auction</span><b>{players.length}</b></div>
-      <div className="roll-view">
-        <div className="roll-track" style={{ '--rt': `${Math.max(30, list.length * 4.5)}s` }}>
-          {items.map((p, i) => (
-            <div className="roll-card" key={i}>
-              <div className="roll-ph">{p.imageUrl ? <img src={p.imageUrl} alt="" /> : initials(p.name)}</div>
-              <div className="roll-m"><b className={dv(p.name).trim()}>{p.name}</b><span>{p.role}</span></div>
-              <div className="roll-p">{formatCurrency(p.basePrice)}</div>
-            </div>
-          ))}
-        </div>
+    <div className="slide">
+      <div className="h-line rv" style={{ '--d': '.05s' }}>Players in the auction</div>
+      <div className="pl-count rv" style={{ '--d': '.1s' }}>{from + 1} to {from + list.length} of {total}</div>
+      <div className="pl-grid">
+        {list.map((p, i) => (
+          <div className="pl-card rv" key={p._id} style={{ '--d': `${0.12 + i * 0.06}s` }}>
+            <div className="pl-ph">{p.imageUrl ? <img src={p.imageUrl} alt="" /> : initials(p.name)}</div>
+            <b className={dv(p.name).trim()}>{p.name}</b>
+            <small>{p.role}</small>
+            <span className="pl-price">{formatCurrency(p.basePrice)}</span>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -831,8 +827,15 @@ function SponsorSlide({ s }) {
 
 /* the slides keep cycling forever; a wipe covers every change */
 function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
+  const mobile = useIsMobile();
   const slides = [];
   if (fullscreen) slides.push({ t: 'id', ms: 9000 });
+  if (pre) {
+    const avail = players.filter(p => p.status === 'Available');
+    const per = mobile ? 4 : 8;
+    const shown = avail.slice(0, per * 5);                 // at most five pages
+    for (let i = 0; i < shown.length; i += per) slides.push({ t: 'players', from: i, list: shown.slice(i, i + per), total: avail.length, ms: 7000 });
+  }
   if (pre && teams.length) slides.push({ t: 'teams', ms: 8000 });
   if (sponsors.length) {
     slides.push({ t: 'partners', ms: 7000 });
@@ -857,10 +860,11 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
   }
   const idx = shown % n;
   return (
-      <div className="deck" style={{ '--base': wipe ? '.55s' : '.05s' }}>
+    <div className="deck" style={{ '--base': wipe ? '.62s' : '.05s' }}>
       {wipe > 0 && <Wipe key={wipe} />}
       <div className="slide-wrap" key={shown} style={{ display: 'contents' }}>
         {cur.t === 'id' && <IdentitySlide event={event} players={players} teams={teams} />}
+        {cur.t === 'players' && <PlayersSlide list={cur.list} from={cur.from} total={cur.total} />}
         {cur.t === 'teams' && <TeamsSlide teams={teams} />}
         {cur.t === 'partners' && <PartnersSlide sponsors={sponsors} />}
         {cur.t === 'sp' && <SponsorSlide s={cur.s} />}
@@ -922,8 +926,7 @@ function PauseSide({ player, bid, teamName }) {
 
 /* the stage that fills the page whenever no player is being bid for */
 function Stage({ event, sponsors, teams, players, stats, last, fullscreen, paused, player, bid, teamName, pre }) {
-  const avail = players.filter(p => p.status === 'Available');
-  const mode = paused ? 'pause' : pre && avail.length ? 'roll' : last ? 'result' : 'none';
+  const mode = paused ? 'pause' : last && !pre ? 'result' : 'none';
   const split = mode !== 'none';
   let vars;
   if (mode === 'result') {
@@ -936,8 +939,7 @@ function Stage({ event, sponsors, teams, players, stats, last, fullscreen, pause
   return (
     <div className={`stg${split ? ' split' : ''}`} style={vars}>
       <Scene />
-      <div className="stg-top"><span className="stg-pill"><span className="dot" style={{ background: 'var(--gold)', boxShadow: 'none' }} />{label}</span><ThemeBtn /></div>
-      {mode === 'roll' && <div className="stg-left stg-roll"><Roll players={avail} /></div>}
+      <div className="stg-top"><span className="stg-pill"><span className="dot" style={{ background: 'var(--gold)', boxShadow: 'none' }} />{label}</span></div>
       {mode === 'pause' && <PauseSide player={player} bid={bid} teamName={teamName} />}
       {mode === 'result' && <ResultSide last={last} />}
       <Deck event={event} sponsors={sponsors} teams={teams} players={players} pre={pre} fullscreen={fullscreen} />
@@ -1244,8 +1246,7 @@ function ViewerMain({ token }) {
       </div>
       {!fullscreen && <div className="vp-clock">{lastUpdated?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</div>}
       {!fullscreen && installEvt && !isPopout && <button className="vp-ibtn vp-hide-m" onClick={install} title="Install as app" aria-label="Install as app"><Icon name="install" /></button>}
-      {!fullscreen && !isPopout && <button className="vp-i
-      btn vp-hide-m" onClick={popOut} title="Open in separate window" aria-label="Open in separate window"><Icon name="popout" /></button>}
+      {!fullscreen && !isPopout && <button className="vp-ibtn vp-hide-m" onClick={popOut} title="Open in separate window" aria-label="Open in separate window"><Icon name="popout" /></button>}
       <button className="vp-ibtn" onClick={toggleFullscreen} title={fullscreen ? 'Exit full screen' : 'Full screen'} aria-label="Full screen"><Icon name={fullscreen ? 'shrink' : 'expand'} /></button>
       <ThemeBtn />
     </div>
