@@ -10,8 +10,10 @@ const initials = (name = '') => name.split(' ').map(w => w[0]).join('').slice(0,
 export default function Auction() {
   const { teams, currentAuction, setCurrentAuction, activeEvent, showToast, refreshTeams } = useApp();
   const [availablePlayers, setAvailablePlayers] = useState([]);
-  const [selectedTeam, setSelectedTeam] = useState('');
+  const [stepIdx, setStepIdx] = useState(0);          // which increment chip is selected (stays selected)
+  const [customMode, setCustomMode] = useState(false); // "Custom" chip: next team tap bids this exact amount
   const [customBid, setCustomBid] = useState('');
+  const [tapped, setTapped] = useState('');           // team tile that just got tapped (visual feedback)
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [showQueue, setShowQueue] = useState(false);
@@ -34,6 +36,7 @@ export default function Auction() {
   const inflightRef = useRef(0);               // how many of them are being sent right now
   const pumpRef = useRef(null);
   const failRef = useRef(0);
+  const keyRef = useRef(null);                 // always points at the latest keyboard handler
   const [pending, setPending] = useState(0);
 
   useEffect(() => { if (currentAuction !== sessionRef.current) sessionRef.current = currentAuction; }, [currentAuction]);
@@ -49,6 +52,13 @@ export default function Auction() {
     const iv = setInterval(syncNow, 4000);
     return () => clearInterval(iv);
   }, [evId]);
+
+  // keyboard shortcuts (laptop): 1-9,0 = team, ←/→ = step, U = undo, P = pause, S = sold, Enter = confirm, Esc = close
+  useEffect(() => {
+    const onKey = (e) => keyRef.current?.(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const commit = (next) => {
     sessionRef.current = next;
@@ -135,24 +145,38 @@ export default function Auction() {
     });
   };
 
-  const handleBid = (amount) => {
+  /* ── per-team numbers, used by both the tiles and the bid itself ── */
+  const nextBase = currentAuction?.currentBid ?? 0;
+  const customAmt = customMode ? Number(customBid) || 0 : 0;
+  const bidAmount = customAmt || nextBase + increments[stepIdx];
+  const leadId = currentAuction?.currentBidTeam?._id;
+  const isPaused = currentAuction?.status === 'Paused';
+  const hasBid = !!currentAuction?.currentBidTeam;
+
+  const teamInfo = (t) => {
+    const slots = t.maxPlayers - t.players.length;
+    const reserved = Math.max(0, (slots - 1) * (activeEvent?.defaultBasePrice || 0));
+    const maxBid = t.remainingBudget - reserved;
+    if (t._id === leadId) return { ok: false, label: 'Leading', maxBid, reserved, slots };
+    if (slots <= 0) return { ok: false, label: 'Squad full', maxBid, reserved, slots };
+    if (bidAmount > maxBid) return { ok: false, label: 'Low funds', maxBid, reserved, slots };
+    return { ok: true, label: formatCurrency(bidAmount), maxBid, reserved, slots };
+  };
+
+  // one tap on a team = bid. Returns true if the bid was placed.
+  const bidFor = (team) => {
     const cur = sessionRef.current;
-    if (!cur || !selectedTeam) return showToast('Select a team first', 'error');
-    const team = teams.find(t => t._id === selectedTeam);
-    if (!team) return showToast('Team not found', 'error');
-    const remainingSlots = team.maxPlayers - team.players.length;
-    if (remainingSlots <= 0) { showToast(`${team.name} already has a full squad`, 'error'); return; }
-    const minBasePrice = activeEvent?.defaultBasePrice || 0;
-    const reservedBudget = (remainingSlots - 1) * minBasePrice;
-    const effectiveMaxBid = team.remainingBudget - reservedBudget;
-    if (amount > effectiveMaxBid) {
-      showToast(`Max bid: ${formatCurrency(effectiveMaxBid)}. Reserve ${formatCurrency(reservedBudget)} for ${remainingSlots - 1} slots.`, 'error');
-      return;
+    if (!cur || !team) return false;
+    if (cur.status === 'Paused') { showToast('Auction is paused', 'error'); return false; }
+    const amount = customAmt || cur.currentBid + increments[stepIdx];
+    const { maxBid, reserved, slots } = teamInfo(team);
+    if (slots <= 0) { showToast(`${team.name} already has a full squad`, 'error'); return false; }
+    if (team._id === cur.currentBidTeam?._id) { showToast(`${team.shortName} already holds the highest bid`, 'error'); return false; }
+    if (amount > maxBid) {
+      showToast(`${team.shortName} max bid: ${formatCurrency(maxBid)}. Reserve ${formatCurrency(reserved)} for ${slots - 1} slots.`, 'error');
+      return false;
     }
-    if (amount <= cur.currentBid) {
-      showToast(`Bid must exceed ${formatCurrency(cur.currentBid)}`, 'error');
-      return;
-    }
+    if (amount <= cur.currentBid) { showToast(`Bid must exceed ${formatCurrency(cur.currentBid)}`, 'error'); return false; }
     commit({
       ...cur,
       currentBid: amount,
@@ -160,10 +184,13 @@ export default function Auction() {
       currentBidTeamName: team.name,
       bids: [...cur.bids, { team: team._id, teamName: team.name, amount }],
     });
-    setBidFlash(true);
-    setTimeout(() => setBidFlash(false), 500);
     enqueue({ type: 'bid', teamId: team._id, amount });
-    showToast(`${team.shortName} bid ${formatCurrency(amount)}`);
+    // feedback without a toast, so rapid bidding is never slowed or covered
+    navigator.vibrate?.(12);
+    setBidFlash(true); setTimeout(() => setBidFlash(false), 400);
+    setTapped(team._id); setTimeout(() => setTapped(''), 220);
+    if (customMode) { setCustomBid(''); setCustomMode(false); }
+    return true;
   };
 
   const handleUndo = () => {
@@ -186,7 +213,7 @@ export default function Auction() {
     } else {
       enqueue({ type: 'undo' });
     }
-    showToast('Bid undone');
+    navigator.vibrate?.(8);
   };
 
   const handleSold = async () => {
@@ -202,7 +229,7 @@ export default function Auction() {
       const cur = sessionRef.current;
       await api.markSold(cur._id);
       showToast(`SOLD! ${cur.player?.name} → ${cur.currentBidTeamName}`);
-      commit(null); setSelectedTeam(''); setConfirmAction(null);
+      commit(null); setConfirmAction(null); setCustomMode(false); setCustomBid('');
       loadAll();
     } catch (e) { showToast(e.message, 'error'); }
     finally { setLoading(false); }
@@ -231,17 +258,32 @@ export default function Auction() {
     } catch (e) { showToast(e.message, 'error'); }
   };
 
+  const askSold = () => hasBid && setConfirmAction({ type: 'sold', label: 'Confirm sale', fn: handleSold });
+  const askUnsold = () => setConfirmAction({ type: 'unsold', label: 'Mark as unsold?', fn: handleUnsold });
+
+  // latest-closure keyboard handler (see the effect above)
+  keyRef.current = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (confirmAction) {
+      if (e.key === 'Enter' && !loading) { e.preventDefault(); confirmAction.fn(); }
+      else if (e.key === 'Escape') setConfirmAction(null);
+      return;
+    }
+    if (showQueue || showHistory) { if (e.key === 'Escape') { setShowQueue(false); setShowHistory(false); } return; }
+    if (!sessionRef.current) return;
+    const k = e.key.toLowerCase();
+    if (/^[0-9]$/.test(k)) { const i = k === '0' ? 9 : Number(k) - 1; if (teams[i]) { e.preventDefault(); bidFor(teams[i]); } }
+    else if (e.key === 'ArrowRight') { setCustomMode(false); setStepIdx(i => Math.min(increments.length - 1, i + 1)); }
+    else if (e.key === 'ArrowLeft') { setCustomMode(false); setStepIdx(i => Math.max(0, i - 1)); }
+    else if (k === 'u' || e.key === 'Backspace') handleUndo();
+    else if (k === 'p') handlePause();
+    else if (k === 's') askSold();
+  };
+
   const roleColor = currentAuction?.player ? (ROLE_COLORS[currentAuction.player.role] || '#f59e0b') : '#f59e0b';
-  const nextBase = currentAuction?.currentBid ?? 0;
   const filteredAvailable = availablePlayers.filter(p => !search || p.name.toLowerCase().includes(search.toLowerCase()));
-  const selectedTeamData = teams.find(t => t._id === selectedTeam);
-  const remainingSlots = selectedTeamData ? selectedTeamData.maxPlayers - selectedTeamData.players.length : 0;
-  const reservedBudget = selectedTeamData ? Math.max(0, (remainingSlots - 1) * (activeEvent?.defaultBasePrice || 0)) : 0;
-  const effectiveMaxBid = selectedTeamData ? selectedTeamData.remainingBudget - reservedBudget : Infinity;
-  const isPaused = currentAuction?.status === 'Paused';
-  const hasBid = !!currentAuction?.currentBidTeam;
-  const budgetLow = effectiveMaxBid < nextBase + increments[0];
-  const customOver = customBid && selectedTeamData && Number(customBid) > effectiveMaxBid;
 
   // rendered inline (not as a nested component) so it never remounts while you click
   const confirmSheet = confirmAction && (() => {
@@ -263,7 +305,7 @@ export default function Auction() {
           </div>
           <div className="a-confirm-btns">
             <button className="a-confirm-no" onClick={() => setConfirmAction(null)}>Cancel</button>
-            <button className="a-confirm-yes" style={{ background: c.bg, color: c.fg }} disabled={loading} onClick={confirmAction.fn}>
+            <button className="a-confirm-yes" style={{ background: c.bg, color: c.fg }} disabled={loading} onClick={confirmAction.fn} autoFocus>
               {loading ? 'Processing…' : 'Confirm'}
             </button>
           </div>
@@ -271,6 +313,8 @@ export default function Auction() {
       </div>
     );
   })();
+
+  const recentBids = [...(currentAuction?.bids || [])].reverse();
 
   return (
     <div className="a-root">
@@ -295,14 +339,13 @@ export default function Auction() {
         </button>
       </div>
 
-      {/* 18-second stats announcement countdown */}
       <AnnounceBar startedAt={announceAt} active={!!currentAuction} />
 
       {currentAuction ? (
         <>
           <div className="a-scroll">
             <div className="a-main">
-              {/* LEFT: who is on the block + current bid */}
+              {/* LEFT (sticky on phones): player + current bid */}
               <div className="a-col a-col-left">
                 <div className="a-card a-card-body">
                   <div className="a-badge" style={{ background: `${roleColor}1f`, color: roleColor, border: `1px solid ${roleColor}40` }}>
@@ -315,7 +358,7 @@ export default function Auction() {
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="a-player-name">{currentAuction.player?.name}</div>
                       <div className="a-player-meta">
-                        {[currentAuction.player?.battingStyle, currentAuction.player?.nationality, currentAuction.player?.age && `Age ${currentAuction.player.age}`].filter(Boolean).join(' · ')}
+                        {[currentAuction.player?.role, currentAuction.player?.nationality, currentAuction.player?.age && `Age ${currentAuction.player.age}`].filter(Boolean).join(' · ')}
                       </div>
                       {currentAuction.player?.stats && (
                         <div className="a-stats">
@@ -349,127 +392,89 @@ export default function Auction() {
                     <div>{currentAuction.bids.length} bid{currentAuction.bids.length !== 1 ? 's' : ''}</div>
                     <div style={{ marginTop: 2 }}>Base {formatCurrency(currentAuction.basePrice)}</div>
                     {currentAuction.bids.length > 0 && (
-                      <button className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={() => setShowHistory(true)}>
+                      <button className="btn btn-secondary btn-sm" style={{ marginTop: 6 }} onClick={() => setShowHistory(true)}>
                         <Icon name="history" size={14} /> History
                       </button>
                     )}
                   </div>
                 </div>
+
+                {/* laptop: live feed of who bid how much */}
+                {recentBids.length > 0 && (
+                  <div className="a-feed">
+                    <div className="a-section-label"><span>Recent bids</span></div>
+                    {recentBids.slice(0, 6).map((b, i) => (
+                      <div key={recentBids.length - i} className="a-hist-row" style={{ background: i === 0 ? 'var(--green-soft)' : undefined }}>
+                        <span style={{ color: i === 0 ? 'var(--green)' : 'var(--text2)', fontWeight: i === 0 ? 700 : 500 }}>{b.teamName}</span>
+                        <span style={{ fontWeight: 700, color: i === 0 ? 'var(--green)' : 'var(--text)' }}>{formatCurrency(b.amount)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* RIGHT: pick a team, then bid */}
+              {/* RIGHT: tap a team to bid */}
               <div className="a-col a-col-right">
                 <div className="a-card">
                   <div className="a-section-label">
-                    <span>Select team</span>
-                    {isPaused && <span style={{ color: 'var(--accent2)' }}>Paused. Resume to bid</span>}
+                    <span>{isPaused ? 'Paused. Resume to bid' : 'Tap a team to bid'}</span>
+                    {!isPaused && <span style={{ color: 'var(--accent2)' }}>{customAmt ? formatCurrency(customAmt) : `+${formatCurrency(increments[stepIdx])}`}</span>}
                   </div>
                   <div className="a-teams">
-                    {teams.map(t => {
-                      const tSlots = t.maxPlayers - t.players.length;
-                      const tReserved = Math.max(0, (tSlots - 1) * (activeEvent?.defaultBasePrice || 0));
-                      const tMax = t.remainingBudget - tReserved;
-                      const cantAfford = tMax < nextBase + increments[0];
-                      const isSel = selectedTeam === t._id;
+                    {teams.map((t, idx) => {
+                      const info = teamInfo(t);
+                      const isLead = t._id === leadId;
                       return (
-                        <button key={t._id} className={`a-team${isSel ? ' sel' : ''}`} disabled={isPaused} aria-pressed={isSel}
-                          onClick={() => setSelectedTeam(isSel ? '' : t._id)}>
-                          {t.logo ? <img src={t.logo} alt={t.name} className="a-team-logo" /> : <div className="a-team-dot" style={{ background: t.color }} />}
-                          <div className="a-team-name">{t.shortName}</div>
-                          <div className="a-team-budget" style={{ color: cantAfford ? '#fb7185' : 'var(--text3)' }}>{formatCurrency(t.remainingBudget)}</div>
-                          {cantAfford && <div className="a-team-warn">Low funds</div>}
-                          {isSel && <div className="a-team-check"><Icon name="check" size={11} stroke={3} /></div>}
+                        <button key={t._id} className={`a-team${isLead ? ' lead' : ''}${tapped === t._id ? ' pop' : ''}`}
+                          disabled={isPaused || !info.ok} onClick={() => bidFor(t)}
+                          aria-label={`${t.name}: ${info.ok ? `bid ${info.label}` : info.label}`}>
+                          {idx < 10 && <span className="a-team-key">{idx === 9 ? 0 : idx + 1}</span>}
+                          <div className="a-team-top">
+                            {t.logo ? <img src={t.logo} alt="" className="a-team-logo" /> : <span className="a-team-dot" style={{ background: t.color }} />}
+                            <span className="a-team-name">{t.shortName}</span>
+                          </div>
+                          <div className="a-team-bid">{isLead ? <><Icon name="check" size={12} stroke={3} /> Leading</> : info.ok ? `+ ${info.label}` : info.label}</div>
+                          <div className="a-team-budget">{formatCurrency(t.remainingBudget)} left</div>
                         </button>
                       );
                     })}
                   </div>
-
-                  {selectedTeamData && (
-                    <div className="a-budget" style={{
-                      background: budgetLow ? 'var(--red-soft)' : 'var(--green-soft)',
-                      border: `1px solid ${budgetLow ? 'rgba(244,63,94,.25)' : 'rgba(34,197,94,.22)'}`,
-                      color: budgetLow ? '#fb7185' : 'var(--green)',
-                    }}>
-                      <div className="a-budget-row">
-                        <span style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="wallet" size={15} />{selectedTeamData.shortName} · Max bid</span>
-                        <span style={{ fontWeight: 800 }}>{formatCurrency(Math.max(0, effectiveMaxBid))}</span>
-                      </div>
-                      {reservedBudget > 0 && (
-                        <div className="a-budget-row" style={{ fontSize: '.7rem', opacity: .8 }}>
-                          <span>Reserve {formatCurrency(reservedBudget)} for {remainingSlots - 1} slots</span>
-                          <span>{formatCurrency(selectedTeamData.remainingBudget)} left</span>
-                        </div>
-                      )}
-                      <div className="a-budget-bar">
-                        <div className="a-budget-fill" style={{
-                          width: `${Math.min(100, (selectedTeamData.remainingBudget / selectedTeamData.budget) * 100)}%`,
-                          background: budgetLow ? '#f43f5e' : '#22c55e',
-                        }} />
-                      </div>
-                    </div>
-                  )}
                 </div>
-
-                {!isPaused && (
-                  <div className="a-card">
-                    <div className="a-section-label">
-                      <span>Quick bid</span>
-                      {!selectedTeam && <span style={{ color: 'var(--accent2)' }}>Pick a team first</span>}
-                    </div>
-                    <div className="a-quick">
-                      <div className="a-quick-grid">
-                        {increments.map(inc => {
-                          const amt = nextBase + inc;
-                          const ok = selectedTeamData ? amt <= effectiveMaxBid : true;
-                          return (
-                            <button key={inc} className="a-qbtn" disabled={!selectedTeam || !ok} onClick={() => handleBid(amt)}
-                              style={{ borderColor: !ok ? 'rgba(244,63,94,.25)' : undefined }}>
-                              <span className="a-qbtn-inc" style={!ok ? { color: '#fb7185' } : undefined}>+{formatCurrency(inc)}</span>
-                              <span className="a-qbtn-total">{formatCurrency(amt)}</span>
-                              {!ok && <span className="a-qbtn-over">Over budget</span>}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="a-section-label"><span>Custom bid</span></div>
-                    <div className="a-custom">
-                      <input type="number" inputMode="numeric" placeholder={`Min ${formatCurrency(nextBase + 1)}`}
-                        className={customOver ? 'bad' : ''} value={customBid} onChange={e => setCustomBid(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter' && selectedTeam && customBid && !customOver) { handleBid(Number(customBid)); setCustomBid(''); } }} />
-                      <button className="a-custom-btn" disabled={!selectedTeam || !customBid || customOver}
-                        onClick={() => { handleBid(Number(customBid)); setCustomBid(''); }}>
-                        Bid
-                      </button>
-                    </div>
-                    {customOver && (
-                      <div className="a-custom-warn">
-                        <Icon name="alert" size={14} /> Max {formatCurrency(effectiveMaxBid)} · Reserve {formatCurrency(reservedBudget)} for {remainingSlots - 1} slots
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           </div>
 
-          {/* Sticky actions */}
-          <div className="a-controls">
-            <button className="a-ctrl sold" disabled={!hasBid || loading}
-              onClick={() => setConfirmAction({ type: 'sold', label: 'Confirm sale', fn: handleSold })}>
-              <Icon name="gavel" size={19} /> Sold{hasBid ? ` · ${formatCurrency(currentAuction.currentBid)}` : ' · No bids'}
-            </button>
-            <button className="a-ctrl unsold" disabled={loading}
-              onClick={() => setConfirmAction({ type: 'unsold', label: 'Mark as unsold?', fn: handleUnsold })}>
-              <Icon name="x" size={17} /> Unsold
-            </button>
-            <button className="a-ctrl pause" disabled={loading} onClick={handlePause}>
-              <Icon name={isPaused ? 'play' : 'pause'} size={16} /> {isPaused ? 'Resume' : 'Pause'}
-            </button>
-            <button className="a-ctrl undo" disabled={currentAuction.bids.length === 0} onClick={handleUndo}>
-              <Icon name="undo" size={16} /> Undo bid
-            </button>
+          {/* Bottom dock: step chips + actions (thumb reach on phones) */}
+          <div className="a-dock">
+            {customMode && (
+              <div className="a-custom-row">
+                <input type="number" inputMode="numeric" autoFocus placeholder={`Exact amount above ${formatCurrency(nextBase)}, then tap a team`}
+                  value={customBid} onChange={e => setCustomBid(e.target.value)} />
+              </div>
+            )}
+            <div className="a-steps" role="group" aria-label="Bid step">
+              <span className="a-steps-label">Step</span>
+              {increments.map((inc, i) => (
+                <button key={inc} className={`a-step${!customMode && stepIdx === i ? ' on' : ''}`} onClick={() => { setCustomMode(false); setStepIdx(i); }}>
+                  +{formatCurrency(inc)}
+                </button>
+              ))}
+              <button className={`a-step${customMode ? ' on' : ''}`} onClick={() => setCustomMode(m => !m)}>Custom</button>
+            </div>
+            <div className="a-controls">
+              <button className="a-ctrl undo" disabled={currentAuction.bids.length === 0} onClick={handleUndo} aria-label="Undo last bid">
+                <Icon name="undo" size={18} /><span className="a-ctrl-label">Undo</span><kbd>U</kbd>
+              </button>
+              <button className="a-ctrl pause" disabled={loading} onClick={handlePause} aria-label={isPaused ? 'Resume' : 'Pause'}>
+                <Icon name={isPaused ? 'play' : 'pause'} size={18} /><span className="a-ctrl-label">{isPaused ? 'Resume' : 'Pause'}</span><kbd>P</kbd>
+              </button>
+              <button className="a-ctrl unsold" disabled={loading} onClick={askUnsold} aria-label="Mark unsold">
+                <Icon name="x" size={18} /><span className="a-ctrl-label">Unsold</span>
+              </button>
+              <button className="a-ctrl sold" disabled={!hasBid || loading} onClick={askSold}>
+                <Icon name="gavel" size={19} /> Sold{hasBid ? ` · ${formatCurrency(currentAuction.currentBid)}` : ''} <kbd>S</kbd>
+              </button>
+            </div>
           </div>
         </>
       ) : (
@@ -493,8 +498,8 @@ export default function Auction() {
             <span style={{ fontSize: '.78rem', color: 'var(--text3)', fontWeight: 500 }}>{currentAuction?.bids?.length || 0} bids</span>
           </div>
           <div className="a-sheet-body">
-            {[...(currentAuction?.bids || [])].reverse().map((b, i) => (
-              <div key={i} className="a-hist-row" style={{ background: i === 0 ? 'var(--green-soft)' : undefined }}>
+            {recentBids.map((b, i) => (
+              <div key={recentBids.length - i} className="a-hist-row" style={{ background: i === 0 ? 'var(--green-soft)' : undefined }}>
                 <span style={{ color: i === 0 ? 'var(--green)' : 'var(--text2)', fontWeight: i === 0 ? 700 : 500, display: 'flex', alignItems: 'center', gap: 8 }}>
                   {i === 0 && <Icon name="award" size={15} />}{b.teamName}
                 </span>

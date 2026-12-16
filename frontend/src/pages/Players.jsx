@@ -71,13 +71,17 @@ export default function Players() {
           <Icon name="search" size={15} />
           <input className="form-control" style={{ paddingLeft: 34, width: 200, minHeight: 36 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search players" />
         </div>
-        {['All', 'Available', 'Sold', 'Unsold'].map(s => (
-          <button key={s} className={`filter-btn ${filter === s ? 'active' : ''}`} onClick={() => setFilter(s)}>{s}</button>
-        ))}
+        <div className="chip-row">
+          {['All', 'Available', 'Sold', 'Unsold'].map(s => (
+            <button key={s} className={`filter-btn ${filter === s ? 'active' : ''}`} onClick={() => setFilter(s)}>{s}</button>
+          ))}
+        </div>
         <div className="filter-divider" />
-        {['All', 'Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'].map(r => (
-          <button key={r} className={`filter-btn ${roleFilter === r ? 'active' : ''}`} onClick={() => setRoleFilter(r)}>{r === 'All' ? 'All roles' : r}</button>
-        ))}
+        <div className="chip-row">
+          {['All', 'Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'].map(r => (
+            <button key={r} className={`filter-btn ${roleFilter === r ? 'active' : ''}`} onClick={() => setRoleFilter(r)}>{r === 'All' ? 'All roles' : r}</button>
+          ))}
+        </div>
         <span style={{ marginLeft: 'auto', fontSize: '0.8rem', color: 'var(--text3)', whiteSpace: 'nowrap' }}>{filtered.length} results</span>
       </div>
 
