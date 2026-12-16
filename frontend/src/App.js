@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import './index.css';
+import './styles/theme.css'
 import { AppProvider, useApp } from './context/AppContext';
 import { api } from './utils/api';
 import Sidebar from './components/Sidebar';
