@@ -14,6 +14,7 @@ const email = require('../services/email');
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROLES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
 const BATTING = ['Right-Hand', 'Left-Hand'];
+const JERSEY_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const genToken = (len = 8) => Array.from({ length: len }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
@@ -111,7 +112,11 @@ router.get('/public/:token', async (req, res) => {
     if (!link) return res.status(404).json({ error: 'This registration link is not valid' });
     const event = await AuctionEvent.findById(link.auctionEvent).select('name logo season description defaultBasePrice');
     if (!event) return res.status(404).json({ error: 'Auction not found' });
-    res.json({ enabled: link.enabled, event: { name: event.name, logo: event.logo, season: event.season, description: event.description } });
+    res.json({
+      enabled: link.enabled,
+      jerseySizes: JERSEY_SIZES,
+      event: { name: event.name, logo: event.logo, season: event.season, description: event.description },
+    });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -126,11 +131,17 @@ router.post('/public/:token', rateLimit(12, 60 * 60 * 1000), uploadPhoto, async 
     const b = req.body;
     const name = clean(b.name, 60);
     if (!name) return res.status(400).json({ error: 'Please enter your name' });
+    const motherName = clean(b.motherName, 60);
+    if (motherName.length < 2) return res.status(400).json({ error: "Please enter your mother's name" });
     const mobile = String(b.mobile || '').replace(/\D/g, '').slice(-10);
     if (!/^[6-9]\d{9}$/.test(mobile)) return res.status(400).json({ error: 'Enter a valid 10 digit mobile number' });
     const mail = clean(b.email, 120).toLowerCase();
     if (!EMAIL_RE.test(mail)) return res.status(400).json({ error: 'Enter a valid email address' });
     if (!ROLES.includes(b.role)) return res.status(400).json({ error: 'Choose your playing role' });
+    const sizeIn = String(b.jerseySize || '').trim().toUpperCase();
+    const jerseySize = JERSEY_SIZES.includes(sizeIn) ? sizeIn : '';
+    // to make the jersey size mandatory, uncomment the next line:
+    // if (!jerseySize) return res.status(400).json({ error: 'Choose your jersey size' });
     const file = photoFile(req);
     if (!file) return res.status(400).json({ error: 'Please add your photo' });
 
@@ -141,6 +152,7 @@ router.post('/public/:token', rateLimit(12, 60 * 60 * 1000), uploadPhoto, async 
     const reg = await PlayerRegistration.create({
       auctionEvent: event._id,
       name,
+      motherName,
       mobile,
       email: mail,
       role: b.role,
@@ -149,6 +161,7 @@ router.post('/public/:token', rateLimit(12, 60 * 60 * 1000), uploadPhoto, async 
       nationality: clean(b.nationality, 30) || 'Indian',
       age,
       jerseyNumber: b.jerseyNumber === '' || b.jerseyNumber === undefined ? null : Math.min(999, Math.max(0, num(b.jerseyNumber))),
+      jerseySize,
       imageUrl: file.path,
       imagePublicId: file.filename || file.public_id || '',
     });

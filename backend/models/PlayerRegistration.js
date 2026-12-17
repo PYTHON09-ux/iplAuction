@@ -1,10 +1,15 @@
 const mongoose = require('mongoose');
 
-// A player's self registration. The mobile number and email live only here (admin only),
+const JERSEY_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
+
+// A player's self registration. The mobile number, email and mother's name live only here (admin only),
 // the Player collection stays public-safe.
 const registrationSchema = new mongoose.Schema({
   auctionEvent: { type: mongoose.Schema.Types.ObjectId, ref: 'AuctionEvent', required: true, index: true },
   name: { type: String, required: true, trim: true },
+  // Mandatory on the public form (checked in the route). Kept optional in the schema so registrations
+  // made before this field existed can still be approved, rejected or saved.
+  motherName: { type: String, default: '', trim: true },
   mobile: { type: String, required: true },
   email: { type: String, default: '', trim: true, lowercase: true },
   role: { type: String, enum: ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'], required: true },
@@ -13,6 +18,7 @@ const registrationSchema = new mongoose.Schema({
   nationality: { type: String, default: 'Indian' },
   age: { type: Number, default: 22 },
   jerseyNumber: { type: Number, default: null },
+  jerseySize: { type: String, enum: ['', ...JERSEY_SIZES], default: '' },
   imageUrl: { type: String, default: '' },
   imagePublicId: { type: String, default: '' },
   stats: {
@@ -37,3 +43,4 @@ const registrationSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 module.exports = mongoose.model('PlayerRegistration', registrationSchema);
+module.exports.JERSEY_SIZES = JERSEY_SIZES;

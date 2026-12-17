@@ -126,3 +126,4 @@
   .tp-calc > div { font-size: .84rem; }
 }
 @media (prefers-reduced-motion: reduce) { .tp-dot { animation: none; } }
+

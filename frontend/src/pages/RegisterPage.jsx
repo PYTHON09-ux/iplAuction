@@ -8,8 +8,9 @@ const ROLES = [
   { v: 'Wicket-Keeper', d: 'Keeps wickets' },
 ];
 const BOWLING = ['Right-Arm Fast', 'Right-Arm Medium', 'Right-Arm Spin', 'Left-Arm Fast', 'Left-Arm Medium', 'Left-Arm Spin', 'Does not bowl'];
+const DEFAULT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];   // the server also sends its list as info.jerseySizes
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const ORDER = ['photo', 'name', 'mobile', 'email', 'role', 'age'];
+const ORDER = ['photo', 'name', 'motherName', 'mobile', 'email', 'role', 'age'];
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@500;600;700&display=swap');
@@ -96,12 +97,13 @@ async function shrink(file, max = 900) {
   } catch (e) { return file; }
 }
 
-const EMPTY = { name: '', mobile: '', email: '', role: '', battingStyle: 'Right-Hand', bowlingStyle: 'Right-Arm Fast', age: '', nationality: 'Indian', jerseyNumber: '' };
+const EMPTY = { name: '', motherName: '', mobile: '', email: '', role: '', battingStyle: 'Right-Hand', bowlingStyle: 'Right-Arm Fast', age: '', nationality: 'Indian', jerseyNumber: '', jerseySize: '' };
 
 function validate(f, photo) {
   const e = {};
   if (!photo) e.photo = 'Add a clear photo of yourself';
   if (!f.name.trim()) e.name = 'Enter your full name';
+  if (f.motherName.trim().length < 2) e.motherName = "Enter your mother's name";
   if (!/^[6-9]\d{9}$/.test(f.mobile)) e.mobile = 'Enter a valid 10 digit mobile number';
   if (!EMAIL_RE.test(f.email.trim())) e.email = 'Enter a valid email address, for example name@gmail.com';
   if (!f.role) e.role = 'Choose your playing role';
@@ -141,6 +143,7 @@ export default function RegisterPage({ token }) {
   }, [token]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
+  const sizes = info?.jerseySizes?.length ? info.jerseySizes : DEFAULT_SIZES;
   const errors = validate(form, photo);
   const show = (k) => ((submitted || touched[k]) ? errors[k] : '');
   const blur = (k) => () => setTouched(t => ({ ...t, [k]: true }));
@@ -168,7 +171,7 @@ export default function RegisterPage({ token }) {
     setSubmitted(true);
     const first = ORDER.find(k => errors[k]);
     if (first) {
-      const el = document.getElementById(`f-${first}`);
+      const el = document.getElementById(`f-${first === 'motherName' ? 'mother' : first}`);
       el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       el?.focus?.({ preventScroll: true });
       return;
@@ -176,7 +179,7 @@ export default function RegisterPage({ token }) {
     setBusy(true);
     try {
       const fd = new FormData();
-      Object.entries({ ...form, name: form.name.trim(), email: form.email.trim() }).forEach(([k, v]) => fd.append(k, v));
+      Object.entries({ ...form, name: form.name.trim(), motherName: form.motherName.trim(), email: form.email.trim() }).forEach(([k, v]) => fd.append(k, v));
       fd.append('image', photo);
       const r = await api.submitRegistration(token, fd);
       setSummary({ name: form.name.trim(), role: form.role, email: form.email.trim(), photo: preview, batting: form.battingStyle, bowling: form.bowlingStyle });
@@ -260,10 +263,13 @@ export default function RegisterPage({ token }) {
         </section>
 
         <section className="rg-sec">
-          <h2>Contact details</h2>
+          <h2>Personal and contact details</h2>
           <p>Only the organisers can see these. They are never shown on the auction screen.</p>
           <Field id="f-name" label="Full name" required error={show('name')}>
             <input id="f-name" value={form.name} onChange={e => set('name', e.target.value)} onBlur={blur('name')} maxLength={60} autoComplete="name" aria-invalid={!!show('name')} aria-describedby="f-name-m" />
+          </Field>
+          <Field id="f-mother" label="Mother's name" required error={show('motherName')}>
+            <input id="f-mother" value={form.motherName} onChange={e => set('motherName', e.target.value)} onBlur={blur('motherName')} maxLength={60} autoComplete="off" aria-invalid={!!show('motherName')} aria-describedby="f-mother-m" />
           </Field>
           <Field id="f-mobile" label="Mobile number" required error={show('mobile')}>
             <div className="rg-phone">
@@ -317,9 +323,17 @@ export default function RegisterPage({ token }) {
             </Field>
           </div>
 
-          <Field id="f-nat" label="Nationality">
-            <input id="f-nat" value={form.nationality} onChange={e => set('nationality', e.target.value)} maxLength={30} />
-          </Field>
+          <div className="rg-two">
+            <Field id="f-size" label="Jersey size">
+              <select id="f-size" value={form.jerseySize} onChange={e => set('jerseySize', e.target.value)}>
+                <option value="">Select size</option>
+                {sizes.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </Field>
+            <Field id="f-nat" label="Nationality">
+              <input id="f-nat" value={form.nationality} onChange={e => set('nationality', e.target.value)} maxLength={30} />
+            </Field>
+          </div>
         </section>
 
         <button className="rg-go" disabled={busy}>
