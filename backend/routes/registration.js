@@ -9,7 +9,6 @@ const auth = require('../middleware/auth');
 const rateLimit = require('../utils/rateLimit');
 const { uploadAuction } = require('../middleware/cloudinary');
 const { lookupStats } = require('../services/cricheroes');
-const twilio = require('../services/twilio');
 const { mergeFields, publicFields, ROLES: ROLE_LIST, BATTING: BATTING_LIST, DEFAULT_FIELDS } = require('../utils/regForm');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
