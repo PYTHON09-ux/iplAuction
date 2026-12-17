@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Player = require('../models/Player');
+const PlayerRegistration = require('../models/PlayerRegistration');
 const auth = require('../middleware/auth');
 const { uploadPlayer, cloudinary } = require('../middleware/cloudinary');
 
@@ -15,6 +16,50 @@ router.get('/', async (req, res) => {
     if (auctionEvent) filter.auctionEvent = auctionEvent;
     const players = await Player.find(filter).populate('team', 'name shortName color logo').sort('auctionOrder name');
     res.json(players);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// GET full player details for the PDF export (admin only).
+// Joins each player with the registration they came from, because mobile, email, mother's name
+// and jersey size are private and are NOT stored on the public Player record.
+// Must stay above '/:id' so "export" is not read as an id.
+router.get('/export', auth, async (req, res) => {
+  try {
+    const { status, role, auctionEvent } = req.query;
+    const filter = {};
+    if (status) filter.status = status;
+    if (role) filter.role = role;
+    if (auctionEvent) filter.auctionEvent = auctionEvent;
+
+    const players = await Player.find(filter).populate('team', 'name shortName').sort('auctionOrder name').lean();
+    const regs = await PlayerRegistration.find({ player: { $in: players.map(p => p._id) } }).lean();
+    const byPlayer = new Map(regs.map(r => [String(r.player), r]));
+
+    res.json(players.map(p => {
+      const r = byPlayer.get(String(p._id));
+      return {
+        _id: p._id,
+        name: p.name,
+        role: p.role,
+        age: p.age,
+        nationality: p.nationality,
+        battingStyle: p.battingStyle,
+        bowlingStyle: p.bowlingStyle,
+        jerseyNumber: p.jerseyNumber,
+        basePrice: p.basePrice,
+        soldPrice: p.soldPrice,
+        status: p.status,
+        team: p.team ? { name: p.team.name, shortName: p.team.shortName } : null,
+        stats: p.stats || {},
+        imageUrl: p.imageUrl || '',
+        // from the registration (empty for players added by hand)
+        mobile: r?.mobile || '',
+        email: r?.email || '',
+        motherName: r?.motherName || '',
+        jerseySize: r?.jerseySize || '',
+        registeredAt: r?.createdAt || null,
+      };
+    }));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

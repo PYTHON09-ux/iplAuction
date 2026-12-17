@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { api, formatCurrency, buildFormData, ROLE_COLORS } from '../utils/api';
 import PlayerModal from '../components/PlayerModal';
 import Icon from '../components/Icon';
+import { showPlayersReport } from '../utils/exportPlayersPdf';
 
 export default function Players() {
   const { players, refreshPlayers, activeEvent, showToast } = useApp();
@@ -12,6 +13,7 @@ export default function Players() {
   const [showModal, setShowModal] = useState(false);
   const [editPlayer, setEditPlayer] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const params = () => (activeEvent ? { auctionEvent: activeEvent._id } : {});
 
@@ -50,6 +52,32 @@ export default function Players() {
     catch (e) { showToast(e.message, 'error'); }
   };
 
+
+  // Export what is on screen (current filters) as a PDF with every registration detail and the stats
+  const handleExport = async () => {
+    // open the tab now, inside the click, so pop-up blockers allow it; it is filled in after the data arrives
+    const win = window.open('', '_blank');
+    if (!win) return showToast('Allow pop-ups for this site to export the PDF', 'error');
+    win.document.write('<p style="font-family:sans-serif;padding:24px">Preparing player list…</p>');
+    setExporting(true);
+    try {
+      const all = await api.exportPlayers(params());
+      const ids = new Set(filtered.map(p => p._id));
+      const rows = all.filter(p => ids.has(p._id));
+      if (rows.length === 0) { win.close(); return showToast('No players to export', 'error'); }
+      const bits = [];
+      if (filter !== 'All') bits.push(filter);
+      if (roleFilter !== 'All') bits.push(roleFilter);
+      if (search) bits.push(`"${search}"`);
+      showPlayersReport(win, rows, {
+        title: `${activeEvent ? activeEvent.name : 'All auctions'} - Players`,
+        subtitle: activeEvent?.season ? `Season ${activeEvent.season}` : '',
+        filters: bits.join(', '),
+      });
+    } catch (e) { win.close(); showToast(e.message, 'error'); }
+    finally { setExporting(false); }
+  };
+
   const initials = (name) => name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
   return (
@@ -60,6 +88,9 @@ export default function Players() {
           <p>{players.length} total · {activeEvent ? activeEvent.name : 'All auctions'}</p>
         </div>
         <div className="page-actions">
+          <button className="btn btn-secondary" onClick={handleExport} disabled={exporting || filtered.length === 0}>
+            <Icon name={exporting ? 'sync' : 'download'} size={16} className={exporting ? 'a-spin' : ''} /> {exporting ? 'Preparing…' : 'Export PDF'}
+          </button>
           <button className="btn btn-primary" onClick={() => { setEditPlayer(null); setShowModal(true); }}>
             <Icon name="plus" size={16} /> Add player
           </button>
