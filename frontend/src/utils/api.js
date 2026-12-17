@@ -54,8 +54,6 @@ export const api = {
 
   // Players
   getPlayers: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/players${q ? '?' + q : ''}`).then(handle); },
-  // Admin only: every player with the private registration details (mobile, email, mother's name, jersey size) for the PDF export
-  exportPlayers: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/players/export${q ? '?' + q : ''}`, { headers: authHeaders() }).then(handle); },
   getPlayer: (id) => fetch(`${BASE}/players/${id}`).then(handle),
   createPlayer: (fd) => fetch(`${BASE}/players`, { method: 'POST', headers: authFormHeaders(), body: fd }).then(handle),
   updatePlayer: (id, fd) => fetch(`${BASE}/players/${id}`, { method: 'PUT', headers: authFormHeaders(), body: fd }).then(handle),
@@ -101,6 +99,10 @@ export const api = {
   approveRegistration: (id, body) => fetch(`${BASE}/events/register/admin/registration/${id}/approve`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body || {}) }).then(handle),
   rejectRegistration: (id) => fetch(`${BASE}/events/register/admin/registration/${id}/reject`, { method: 'POST', headers: authHeaders() }).then(handle),
   deleteRegistration: (id) => fetch(`${BASE}/events/register/admin/registration/${id}`, { method: 'DELETE', headers: authHeaders() }).then(handle),
+  getRegForm: (eventId) => fetch(`${BASE}/events/register/admin/${eventId}/form`, { headers: authHeaders() }).then(handle),
+  saveRegForm: (eventId, fields) => fetch(`${BASE}/events/register/admin/${eventId}/form`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ fields }) }).then(handle),
+  resetRegForm: (eventId) => fetch(`${BASE}/events/register/admin/${eventId}/form/reset`, { method: 'POST', headers: authHeaders() }).then(handle),
+  getPlayersExport: (eventId, pending) => fetch(`${BASE}/events/register/admin/${eventId}/export${pending ? '?pending=1' : ''}`, { headers: authHeaders() }).then(handle),
   notifyRegistration: (id, channel, kind) => fetch(`${BASE}/events/register/admin/registration/${id}/notify`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ channel, kind }) }).then(handle),
   fetchRegStats: (id) => fetch(`${BASE}/events/register/admin/registration/${id}/fetch-stats`, { method: 'POST', headers: authHeaders() }).then(handle),
 
