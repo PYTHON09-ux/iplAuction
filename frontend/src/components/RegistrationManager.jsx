@@ -14,7 +14,7 @@ function RegCard({ r, defaultBase, canMessage, onApprove, onReject, onDelete, on
   const [busy, setBusy] = useState(false);
   const pending = r.status === 'Pending';
   const kind = r.status === 'Approved' ? 'approved' : 'registered';
-  const last = (ch) => [...(r.notifications || [])].reverse().find(n => n.channel === ch);
+  const lastEmail = [...(r.notifications || [])].reverse().find(n => n.channel === 'email');
 
   const fetchStats = async () => {
     setBusy(true);
@@ -43,19 +43,15 @@ function RegCard({ r, defaultBase, canMessage, onApprove, onReject, onDelete, on
 
       {r.status !== 'Rejected' && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
-          {['sms', 'call'].map(ch => {
-            const n = last(ch);
-            return n ? (
-              <span key={ch} title={n.error || ''} style={{ fontSize: '0.66rem', fontWeight: 800, padding: '3px 8px', borderRadius: 99, background: n.status === 'sent' ? 'rgba(22,217,117,.14)' : 'rgba(240,74,74,.14)', color: n.status === 'sent' ? 'var(--green)' : 'var(--red)' }}>
-                {ch === 'sms' ? 'SMS' : 'Call'} {n.status}{n.status === 'failed' && n.error ? `: ${n.error.slice(0, 40)}` : ''}
-              </span>
-            ) : null;
-          })}
+          {lastEmail && (
+            <span title={lastEmail.error || ''} style={{ fontSize: '0.66rem', fontWeight: 800, padding: '3px 8px', borderRadius: 99, background: lastEmail.status === 'sent' ? 'rgba(22,217,117,.14)' : 'rgba(240,74,74,.14)', color: lastEmail.status === 'sent' ? 'var(--green)' : 'var(--red)' }}>
+              Email {lastEmail.status}{lastEmail.status === 'failed' && lastEmail.error ? `: ${lastEmail.error.slice(0, 40)}` : ''}
+            </span>
+          )}
           {canMessage && (
-            <>
-              <button style={btn} onClick={() => onNotify(r, 'sms', kind)}>💬 {last('sms') ? 'Resend SMS' : 'Send SMS'}</button>
-              <button style={btn} onClick={() => onNotify(r, 'call', kind)}>📞 Call</button>
-            </>
+            r.email
+              ? <button style={btn} onClick={() => onNotify(r, kind)}>✉ {lastEmail ? 'Resend email' : 'Send email'}</button>
+              : <span style={{ fontSize: '0.68rem', color: 'var(--text3)' }}>No email address given</span>
           )}
         </div>
       )}
@@ -90,7 +86,7 @@ export default function RegistrationManager({ onCustomize }) {
   const [msgOpen, setMsgOpen] = useState(false);
   const [withPending, setWithPending] = useState(false);
   const [exportMsg, setExportMsg] = useState('');
-  const [tpl, setTpl] = useState({ smsTemplate: '', callTemplate: '', approveTemplate: '' });
+  const [tpl, setTpl] = useState({ registerTemplate: '', approveTemplate: '' });
   const tplFor = useRef('');
 
   const eventId = activeEvent?._id;
@@ -103,7 +99,7 @@ export default function RegistrationManager({ onCustomize }) {
       setLink(l); setRegs(list);
       if (tplFor.current !== eventId) {           // fill the text boxes once, never while someone is typing
         tplFor.current = eventId;
-        setTpl({ smsTemplate: l.smsTemplate, callTemplate: l.callTemplate, approveTemplate: l.approveTemplate });
+        setTpl({ registerTemplate: l.registerTemplate, approveTemplate: l.approveTemplate });
       }
     } catch (e) { showToast(e.message, 'error'); }
   };
@@ -132,8 +128,8 @@ export default function RegistrationManager({ onCustomize }) {
   };
   const reject = async (r) => { try { await api.rejectRegistration(r._id); await load(); } catch (e) { showToast(e.message, 'error'); } };
   const remove = async (r) => { try { await api.deleteRegistration(r._id); await load(); } catch (e) { showToast(e.message, 'error'); } };
-  const notifyOne = async (r, channel, kind) => {
-    try { await api.notifyRegistration(r._id, channel, kind); showToast(channel === 'call' ? `Calling ${r.name}` : `SMS sent to ${r.name}`); }
+  const notifyOne = async (r, kind) => {
+    try { await api.notifyRegistration(r._id, kind); showToast(`Email sent to ${r.name}`); }
     catch (e) { showToast(e.message, 'error'); }
     load();
   };
@@ -161,6 +157,7 @@ export default function RegistrationManager({ onCustomize }) {
 
   const shown = regs.filter(r => r.status === tab);
   const counts = link?.counts || { Pending: 0, Approved: 0, Rejected: 0 };
+  const emailReady = !!link?.email?.configured;
 
   return (
     <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 16 }}>
@@ -196,29 +193,31 @@ export default function RegistrationManager({ onCustomize }) {
 
           <div style={{ border: '1px solid var(--border)', borderRadius: 10, marginBottom: 12, overflow: 'hidden' }}>
             <button onClick={() => setMsgOpen(o => !o)} style={{ width: '100%', textAlign: 'left', background: 'var(--bg2)', border: 0, color: 'var(--text)', padding: '10px 12px', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', fontFamily: "'Exo 2',sans-serif" }}>
-              <span>💬 Messages to players</span>
-              <span style={{ color: link.twilio?.configured ? 'var(--green)' : 'var(--text3)', fontSize: '0.72rem' }}>{link.twilio?.configured ? 'Twilio connected' : 'Twilio not set up'} {msgOpen ? '▲' : '▼'}</span>
+              <span>✉ Emails to players</span>
+              <span style={{ color: emailReady ? 'var(--green)' : 'var(--text3)', fontSize: '0.72rem' }}>
+                {emailReady ? `Email connected (${link.email.provider})` : 'Email not set up'} {msgOpen ? '▲' : '▼'}
+              </span>
             </button>
             {msgOpen && (
               <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {!link.twilio?.configured && (
+                {!emailReady && (
                   <div style={{ fontSize: '0.74rem', color: 'var(--text2)', background: 'rgba(245,158,11,.08)', border: '1px solid rgba(245,158,11,.25)', borderRadius: 8, padding: '8px 10px', lineHeight: 1.5 }}>
-                    Add <b>TWILIO_ACCOUNT_SID</b>, <b>TWILIO_AUTH_TOKEN</b> and <b>TWILIO_FROM</b> to the server settings to send messages.
+                    Add <b>BREVO_API_KEY</b> and <b>EMAIL_FROM</b> to the server settings to send emails.
                   </div>
                 )}
-                {[['smsOnRegister', 'SMS when a player registers'], ['callOnRegister', 'Phone call when a player registers'], ['smsOnApprove', 'SMS when you approve a player']].map(([k, label]) => (
+                {[['emailOnRegister', 'Email when a player registers'], ['emailOnApprove', 'Email when you approve a player']].map(([k, label]) => (
                   <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', cursor: 'pointer' }}>
                     <input type="checkbox" checked={!!link[k]} onChange={e => update({ [k]: e.target.checked })} /> {label}
                   </label>
                 ))}
-                {[['smsTemplate', 'SMS after registering', link.defaults?.sms], ['callTemplate', 'Spoken in the call', link.defaults?.call], ['approveTemplate', 'SMS after approval', link.defaults?.approve]].map(([k, label, def]) => (
+                {[['registerTemplate', 'Email after registering', link.defaults?.register], ['approveTemplate', 'Email after approval', link.defaults?.approve]].map(([k, label, def]) => (
                   <label key={k} style={{ fontSize: '0.7rem', color: 'var(--text3)', fontWeight: 700 }}>{label}
-                    <textarea rows={2} style={{ ...field, marginTop: 4, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }} value={tpl[k]} placeholder={def} onChange={e => setTpl(t => ({ ...t, [k]: e.target.value }))} />
+                    <textarea rows={4} style={{ ...field, marginTop: 4, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }} value={tpl[k]} placeholder={def} onChange={e => setTpl(t => ({ ...t, [k]: e.target.value }))} />
                   </label>
                 ))}
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <button style={{ ...btn, background: 'var(--accent)', color: '#000', borderColor: 'var(--accent)' }} onClick={saveTemplates}>Save messages</button>
-                  <span style={{ fontSize: '0.68rem', color: 'var(--text3)' }}>Use {'{name}'} and {'{event}'}. Leave a box empty to use the text shown in it.</span>
+                  <button style={{ ...btn, background: 'var(--accent)', color: '#000', borderColor: 'var(--accent)' }} onClick={saveTemplates}>Save emails</button>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--text3)' }}>Use {'{name}'} and {'{event}'}. Leave a box empty to use the text shown in it. Emails only go to players who gave an email address.</span>
                 </div>
               </div>
             )}
@@ -239,7 +238,7 @@ export default function RegistrationManager({ onCustomize }) {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {shown.map(r => (
-                <RegCard key={r._id} r={r} defaultBase={activeEvent?.defaultBasePrice || 0} canMessage={!!link.twilio?.configured} onApprove={approve} onReject={reject} onDelete={remove} onStats={stats} onNotify={notifyOne} />
+                <RegCard key={r._id} r={r} defaultBase={activeEvent?.defaultBasePrice || 0} canMessage={emailReady} onApprove={approve} onReject={reject} onDelete={remove} onStats={stats} onNotify={notifyOne} />
               ))}
             </div>
           )}
