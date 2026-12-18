@@ -101,16 +101,49 @@ router.put('/:id', auth, uploadPlayer.single('image'), async (req, res) => {
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
+
 // DELETE player (admin only)
 router.delete('/:id', auth, async (req, res) => {
   try {
     const player = await Player.findById(req.params.id);
-    if (!player) return res.status(404).json({ error: 'Player not found' });
-    if (player.imagePublicId) await cloudinary.uploader.destroy(player.imagePublicId).catch(() => {});
+
+    if (!player) {
+      return res.status(404).json({ error: 'Player not found' });
+    }
+
+    // Delete associated registration, if one exists
+    const registration = await PlayerRegistration.findOne({
+      player: player._id
+    });
+
+    if (registration) {
+      await registration.deleteOne();
+    }
+
+    // Delete player image from Cloudinary
+    if (player.imagePublicId) {
+      await cloudinary.uploader.destroy(player.imagePublicId).catch(() => {});
+    }
+
+    // Remove player reference from AuctionEvent
+    await require('../models/AuctionEvent').updateOne(
+      { _id: player.auctionEvent },
+      { $pull: { players: player._id } }
+    );
+
+    // Delete player
     await player.deleteOne();
-    res.json({ message: 'Player deleted' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+
+    res.json({
+      message: 'Player and associated registration deleted successfully',
+      registrationDeleted: !!registration
+    });
+
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
+
 
 // PUT reset player to available (admin only)
 router.put('/:id/reset', auth, async (req, res) => {
