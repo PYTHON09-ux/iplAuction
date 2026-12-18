@@ -32,7 +32,7 @@ const registrationSchema = new mongoose.Schema({
   status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending', index: true },
   player: { type: mongoose.Schema.Types.ObjectId, ref: 'Player', default: null },
   notifications: [{
-    channel: { type: String, enum: ['sms', 'call'] },
+    channel: { type: String, enum: ['sms', 'call', 'email'] },
     kind: { type: String, enum: ['registered', 'approved'] },
     status: { type: String, enum: ['sent', 'failed'] },
     sid: String,
