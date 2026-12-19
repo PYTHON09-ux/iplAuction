@@ -6,7 +6,13 @@ const handle = async (res) => {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
     if (res.status === 401) { localStorage.removeItem('ca_token'); window.location.reload(); }
-    throw new Error(err.error || 'Request failed');
+    const e = new Error(err.error || 'Request failed');
+    // the auction routes also send a machine readable code (STALE_BID, DUPLICATE_REQUEST, EXCEEDS_MAX_BID ...)
+    e.status = res.status;
+    e.code = err.code;
+    e.details = err.details;
+    e.applied = err.applied;
+    throw e;
   }
   return res.json();
 };
@@ -58,7 +64,8 @@ export const api = {
   createPlayer: (fd) => fetch(`${BASE}/players`, { method: 'POST', headers: authFormHeaders(), body: fd }).then(handle),
   updatePlayer: (id, fd) => fetch(`${BASE}/players/${id}`, { method: 'PUT', headers: authFormHeaders(), body: fd }).then(handle),
   deletePlayer: (id) => fetch(`${BASE}/players/${id}`, { method: 'DELETE', headers: authHeaders() }).then(handle),
-  resetPlayer: (id) => fetch(`${BASE}/auction/reset-player`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ playerId: id }) }).then(handle),
+  // requestId (optional): the same id sent twice is only processed once
+  resetPlayer: (id, requestId) => fetch(`${BASE}/auction/reset-player`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ playerId: id, requestId }) }).then(handle),
 
   // Teams
   getTeams: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/teams${q ? '?' + q : ''}`).then(handle); },
@@ -71,13 +78,17 @@ export const api = {
   getCurrentAuction: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/auction/current${q ? '?' + q : ''}`).then(handle); },
   getAuctionHistory: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/auction/history${q ? '?' + q : ''}`).then(handle); },
   getAuctionStats: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/auction/stats${q ? '?' + q : ''}`).then(handle); },
+  // each team's real highest bid for the player on the block (same maths the server enforces)
+  getBidPower: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/auction/bid-power${q ? '?' + q : ''}`, { headers: authHeaders() }).then(handle); },
   startAuction: (playerId, auctionEvent) => fetch(`${BASE}/auction/start`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ playerId, auctionEvent }) }).then(handle),
-  placeBid: (sessionId, teamId, amount) => fetch(`${BASE}/auction/bid`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId, teamId, amount }) }).then(handle),
-  placeBids: (sessionId, ops) => fetch(`${BASE}/auction/bid-batch`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId, ops }) }).then(handle),
-  markSold: (sessionId) => fetch(`${BASE}/auction/sold`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId }) }).then(handle),
-  markUnsold: (sessionId) => fetch(`${BASE}/auction/unsold`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId }) }).then(handle),
+  // extra (optional): { requestId, expectedCurrentBid } for a single bid
+  placeBid: (sessionId, teamId, amount, extra = {}) => fetch(`${BASE}/auction/bid`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId, teamId, amount, ...extra }) }).then(handle),
+  // extra (optional): { requestId, expectedBids } so a repeated or outdated batch is never applied twice
+  placeBids: (sessionId, ops, extra = {}) => fetch(`${BASE}/auction/bid-batch`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId, ops, ...extra }) }).then(handle),
+  markSold: (sessionId, requestId) => fetch(`${BASE}/auction/sold`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId, requestId }) }).then(handle),
+  markUnsold: (sessionId, requestId) => fetch(`${BASE}/auction/unsold`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId, requestId }) }).then(handle),
   pauseAuction: (sessionId) => fetch(`${BASE}/auction/pause`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId }) }).then(handle),
-  undoBid: (sessionId) => fetch(`${BASE}/auction/undo-bid`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId }) }).then(handle),
+  undoBid: (sessionId, extra = {}) => fetch(`${BASE}/auction/undo-bid`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sessionId, ...extra }) }).then(handle),
 
   // Team portal (team code login)
   teamLogin: (code) => fetch(`${BASE}/events/portal/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then(handleSoft),
@@ -92,7 +103,7 @@ export const api = {
   findPlayer: (token, q) => fetch(`${BASE}/events/register/public/${token}/find?q=${encodeURIComponent(q)}`).then(handleSoft),
   getPlayerForUpdate: (token, id) => fetch(`${BASE}/events/register/public/${token}/player/${id}`).then(handleSoft),
   savePlayerUpdate: (token, id, fd) => fetch(`${BASE}/events/register/public/${token}/player/${id}`, { method: 'PUT', body: fd }).then(handleSoft),
-  
+
   // Player self registration (public link)
   getRegisterInfo: (token) => fetch(`${BASE}/events/register/public/${token}`).then(handleSoft),
   submitRegistration: (token, fd) => fetch(`${BASE}/events/register/public/${token}`, { method: 'POST', body: fd }).then(handleSoft),
@@ -127,6 +138,10 @@ export const formatCurrency = (amount) => {
   if (amount === null || amount === undefined || Number.isNaN(Number(amount))) return '—';
   return `₹${amount}`;
 };
+
+/** A fresh unique id for one user action. Reuse the SAME id when retrying that action. */
+export const newRequestId = () =>
+  (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`);
 
 /* Keys that belong to the server. A record loaded from the API carries them (and
    populated copies of related documents); sending them back makes updates fail. */
