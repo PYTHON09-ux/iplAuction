@@ -80,7 +80,8 @@ export default function TeamPortal() {
   const spentPct = purse.budget ? Math.min(100, Math.round((purse.spent / purse.budget) * 100)) : 0;
   const filled = squad.max ? Math.min(100, Math.round((squad.have / squad.max) * 100)) : 0;
   const list = upcoming.filter(p => !q || p.name.toLowerCase().includes(q.toLowerCase()));
-  const full = squad.needed === 0;
+  const full = squad.needed === 0;                       // at maxPlayers: no more bids
+  const minReached = (squad.requiredMore ?? 0) === 0;    // at or above minPlayers: no purse is held back
   const paused = live?.status === 'Paused';
 
   return (
@@ -114,7 +115,7 @@ export default function TeamPortal() {
                 <div className="tp-live-tags">
                   {paused ? <span className="tp-tag gold"><Icon name="pause" size={11} /> Auction paused</span>
                     : live.youLead ? <span className="tp-tag ok"><Icon name="check" size={12} stroke={3} /> You are leading</span>
-                    : live.canBid ? <span className="tp-tag ok"><Icon name="check" size={12} stroke={3} /> You can still bid</span>
+                    : live.canBid ? <span className="tp-tag ok"><Icon name="check" size={12} stroke={3} /> You can still bid{live.nextBid != null ? `, next bid ${formatCurrency(live.nextBid)}` : ''}</span>
                     : <span className="tp-tag bad"><Icon name="alert" size={12} /> Above your highest bid</span>}
                   {live.leadingTeam && !live.youLead && <span className="tp-tag"><Icon name="shield" size={12} /> Leading: {live.leadingTeam}</span>}
                 </div>
@@ -134,8 +135,12 @@ export default function TeamPortal() {
         <section className="tp-grid">
           <div className="tp-card tp-hero">
             <div className="tp-k"><Icon name="target" size={15} /> Highest bid you can place now</div>
-            <div className="tp-v">{full ? 'Squad complete' : formatCurrency(bp.maxBid)}</div>
-            <div className="tp-s">{full ? 'Your squad is full, no more bids are needed.' : `Keeps enough purse to still sign ${bp.reservedSlots} more player${bp.reservedSlots === 1 ? '' : 's'}.`}</div>
+            <div className="tp-v">{full ? 'Squad full' : formatCurrency(bp.maxBid)}</div>
+            <div className="tp-s">
+              {full ? `Your squad has reached its maximum of ${squad.max}, no more bids are possible.`
+                : minReached ? `You have reached your minimum squad of ${squad.min}, so no purse is held back.`
+                : `Keeps enough purse to still reach your minimum squad (${bp.reservedSlots} more player${bp.reservedSlots === 1 ? '' : 's'}).`}
+            </div>
           </div>
           <div className="tp-card">
             <div className="tp-k"><Icon name="wallet" size={15} /> Purse left</div>
@@ -147,7 +152,11 @@ export default function TeamPortal() {
             <div className="tp-k"><Icon name="user" size={15} /> Squad</div>
             <div className="tp-v">{squad.have} / {squad.max}</div>
             <div className="tp-bar"><i style={{ width: `${filled}%` }} /></div>
-            <div className="tp-s">{full ? 'Complete' : `${squad.needed} more player${squad.needed === 1 ? '' : 's'} needed`}</div>
+            <div className="tp-s">
+              {full ? 'Full'
+                : minReached ? `Minimum ${squad.min} reached, up to ${squad.needed} more allowed`
+                : `${squad.requiredMore} more needed (minimum ${squad.min})`}
+            </div>
           </div>
         </section>
 
@@ -156,19 +165,24 @@ export default function TeamPortal() {
           <div className="tp-h"><h2><Icon name="chart" size={20} /> How your highest bid is worked out</h2></div>
           <div className="tp-calc">
             <div><span>Purse left</span><b>{formatCurrency(purse.remaining)}</b></div>
-            <div><span>Kept for {bp.reservedSlots} other empty slot{bp.reservedSlots === 1 ? '' : 's'} at {formatCurrency(bp.baseForReserve)} base each</span><b>− {formatCurrency(bp.reserve)}</b></div>
+            <div>
+              <span>{bp.reservedSlots > 0
+                ? `Kept for the ${bp.reservedSlots} cheapest player${bp.reservedSlots === 1 ? '' : 's'} still needed to reach the minimum squad`
+                : 'Kept for the minimum squad (nothing, you are there already or this player gets you there)'}</span>
+              <b>− {formatCurrency(bp.reserve)}</b>
+            </div>
             <div className="sum"><span>Highest bid you can place</span><b>{formatCurrency(full ? 0 : bp.maxBid)}</b></div>
           </div>
-          {!full && (
+          {!full && !minReached && (
             <>
               <div className="tp-calc" style={{ marginTop: 14 }}>
-                <div><span>Players you still need</span><b>{squad.needed}</b></div>
-                <div><span>Cheapest way to fill them (lowest base prices available)</span><b>{formatCurrency(bp.minToComplete)}</b></div>
+                <div><span>Players you still need to reach the minimum</span><b>{squad.requiredMore}</b></div>
+                <div><span>Cheapest way to get them (lowest base prices available)</span><b>{formatCurrency(bp.minToComplete)}</b></div>
                 <div><span>Cash left over after that, for bidding wars</span><b style={{ color: bp.spareAfterMinimum < 0 ? 'var(--bad)' : 'var(--ok)' }}>{formatCurrency(bp.spareAfterMinimum)}</b></div>
                 <div><span>Lowest / average base price still available</span><b>{formatCurrency(bp.cheapestBase)} / {formatCurrency(bp.averageBase)}</b></div>
               </div>
-              {bp.notEnoughPlayers && <div className="tp-note"><Icon name="alert" size={14} />Only {bp.availableCount} players are left, fewer than the {squad.needed} you need.</div>}
-              {bp.spareAfterMinimum < 0 && <div className="tp-note"><Icon name="alert" size={14} />Your purse is below the cheapest possible squad. Talk to the organiser.</div>}
+              {bp.notEnoughPlayers && <div className="tp-note"><Icon name="alert" size={14} />Only {bp.availableCount} players are left, fewer than the {squad.requiredMore} you need to reach the minimum.</div>}
+              {bp.spareAfterMinimum < 0 && <div className="tp-note"><Icon name="alert" size={14} />Your purse is below the cheapest possible minimum squad. Talk to the organiser.</div>}
             </>
           )}
         </section>

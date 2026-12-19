@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { api, formatCurrency, ROLE_COLORS } from '../utils/api';
+import { api, formatCurrency, newRequestId, ROLE_COLORS } from '../utils/api';
 import AnnounceBar from '../components/AnnounceBar';
 import Icon from '../components/Icon';
 import '../styles/auction.css';
 
 const initials = (name = '') => name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const r2 = (x) => Math.round(x * 100) / 100;
 
 export default function Auction() {
   const { teams, currentAuction, setCurrentAuction, activeEvent, showToast, refreshTeams } = useApp();
@@ -21,6 +23,10 @@ export default function Auction() {
   const [bidFlash, setBidFlash] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null); // { type, label, fn }
   const [announceAt, setAnnounceAt] = useState(0);
+  // each team's real highest bid for the player on the block, worked out by the server with the same
+  // calculator it uses to accept or reject a bid (so the screen and the server can never disagree)
+  const [power, setPower] = useState({});              // teamId -> { maxBid, reserve, requiredAfter, ... }
+  const [serverInc, setServerInc] = useState(0);       // the increment the server enforces
 
   const evId = activeEvent?._id;
   const minInc = activeEvent?.minBidIncrement || 10000;
@@ -29,7 +35,9 @@ export default function Auction() {
   /* ── local-first bidding ──────────────────────────────────────────────
      Every bid / undo changes the screen at once. The change is also put in a queue
      and sent to the server in the background (several at a time when you click fast),
-     so the buttons never wait for the network. */
+     so the buttons never wait for the network.
+     Each batch carries a requestId and the number of bids the server should already have.
+     A network hiccup is retried with the SAME requestId, so the server can never apply it twice. */
   const sessionRef = useRef(currentAuction);   // the session as shown on screen
   const versionRef = useRef(0);                // goes up on every local change
   const queueRef = useRef([]);                 // operations waiting for the server
@@ -37,6 +45,7 @@ export default function Auction() {
   const pumpRef = useRef(null);
   const failRef = useRef(0);
   const keyRef = useRef(null);                 // always points at the latest keyboard handler
+  const serverBidsRef = useRef(0);             // how many bids the server has stored for the session on screen
   const [pending, setPending] = useState(0);
 
   useEffect(() => { if (currentAuction !== sessionRef.current) sessionRef.current = currentAuction; }, [currentAuction]);
@@ -66,6 +75,16 @@ export default function Auction() {
     setCurrentAuction(next);
   };
 
+  const loadPower = async (sessionId) => {
+    try {
+      const r = await api.getBidPower({ ...(evId ? { auctionEvent: evId } : {}), ...(sessionId ? { sessionId } : {}) });
+      const m = {};
+      (r.teams || []).forEach(t => { m[t.teamId] = t; });
+      setPower(m);
+      setServerInc(r.minBidIncrement || 0);
+    } catch (e) { showToast(e.message, 'error'); }
+  };
+
   const loadAll = async () => {
     const params = evId ? { auctionEvent: evId } : {};
     try {
@@ -75,8 +94,10 @@ export default function Auction() {
       ]);
       setAvailablePlayers(ap);
       sessionRef.current = session;
+      serverBidsRef.current = session?.bids?.length || 0;
       setCurrentAuction(session);
       await refreshTeams(params);
+      if (session) await loadPower(session._id); else setPower({});
     } catch (e) { showToast(e.message, 'error'); }
   };
 
@@ -87,9 +108,33 @@ export default function Auction() {
     try {
       const session = await api.getCurrentAuction(evId ? { auctionEvent: evId } : {});
       if (queueRef.current.length || pumpRef.current || v !== versionRef.current) return;
+      const changedSession = session?._id && session._id !== sessionRef.current?._id;
       sessionRef.current = session;
+      serverBidsRef.current = session?.bids?.length || 0;
       setCurrentAuction(session);
+      if (changedSession) loadPower(session._id);   // a player was started from somewhere else
     } catch (e) {}
+  };
+
+  // one batch to the server. Network errors and 5xx are retried with the same requestId;
+  // DUPLICATE_REQUEST means an earlier try already went through.
+  const sendBatch = async (batch) => {
+    const requestId = newRequestId();
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await api.placeBids(
+          batch[0].sessionId,
+          batch.map(({ type, teamId, amount }) => ({ type, teamId, amount })),
+          { requestId, expectedBids: serverBidsRef.current },
+        );
+        return;
+      } catch (e) {
+        if (e.code === 'DUPLICATE_REQUEST') return;
+        const transient = e.status === undefined || e.status >= 500;
+        if (transient && attempt < 3) { await sleep(600 * (attempt + 1)); continue; }
+        throw e;
+      }
+    }
   };
 
   const pump = () => {
@@ -99,7 +144,8 @@ export default function Auction() {
         const batch = queueRef.current.slice(0, 25);
         inflightRef.current = batch.length;
         try {
-          await api.placeBids(batch[0].sessionId, batch.map(({ type, teamId, amount }) => ({ type, teamId, amount })));
+          await sendBatch(batch);
+          serverBidsRef.current += batch.reduce((n, o) => n + (o.type === 'undo' ? -1 : 1), 0);
           queueRef.current.splice(0, batch.length);
           inflightRef.current = 0;
           setPending(queueRef.current.length);
@@ -137,6 +183,8 @@ export default function Auction() {
       try {
         const session = await api.startAuction(playerId, evId);
         commit(session);
+        serverBidsRef.current = 0;
+        loadPower(session._id);
         setAnnounceAt(Date.now());
         setAvailablePlayers(ap => ap.filter(p => p._id !== playerId));
         setShowQueue(false);
@@ -153,14 +201,20 @@ export default function Auction() {
   const isPaused = currentAuction?.status === 'Paused';
   const hasBid = !!currentAuction?.currentBidTeam;
 
+  // lowest amount the server accepts as the next bid (same rule as the server)
+  const minNextBid = (cur) => (cur?.currentBidTeam ? r2(cur.currentBid + (serverInc || 0.01)) : (cur?.currentBid ?? 0));
+
   const teamInfo = (t) => {
-    const slots = t.maxPlayers - t.players.length;
-    const reserved = Math.max(0, (slots - 1) * (activeEvent?.defaultBasePrice || 0));
-    const maxBid = t.remainingBudget - reserved;
-    if (t._id === leadId) return { ok: false, label: 'Leading', maxBid, reserved, slots };
-    if (slots <= 0) return { ok: false, label: 'Squad full', maxBid, reserved, slots };
-    if (bidAmount > maxBid) return { ok: false, label: 'Low funds', maxBid, reserved, slots };
-    return { ok: true, label: formatCurrency(bidAmount), maxBid, reserved, slots };
+    const p = power[t._id];
+    const slots = t.maxPlayers - t.players.length;           // free places up to the maximum squad
+    const maxBid = p ? p.maxBid : 0;                         // purse minus what is held back for the minimum squad
+    const reserve = p ? p.reserve : 0;
+    const requiredAfter = p ? p.requiredAfter : 0;
+    if (t._id === leadId) return { ok: false, label: 'Leading', maxBid, reserve, requiredAfter, slots, ready: !!p };
+    if (slots <= 0) return { ok: false, label: 'Squad full', maxBid, reserve, requiredAfter, slots, ready: !!p };
+    if (!p) return { ok: false, label: '…', maxBid, reserve, requiredAfter, slots, ready: false };   // limits still loading
+    if (bidAmount > maxBid) return { ok: false, label: 'Low funds', maxBid, reserve, requiredAfter, slots, ready: true };
+    return { ok: true, label: formatCurrency(bidAmount), maxBid, reserve, requiredAfter, slots, ready: true };
   };
 
   // one tap on a team = bid. Returns true if the bid was placed.
@@ -169,14 +223,20 @@ export default function Auction() {
     if (!cur || !team) return false;
     if (cur.status === 'Paused') { showToast('Auction is paused', 'error'); return false; }
     const amount = customAmt || cur.currentBid + increments[stepIdx];
-    const { maxBid, reserved, slots } = teamInfo(team);
+    const { maxBid, reserve, requiredAfter, slots, ready } = teamInfo(team);
     if (slots <= 0) { showToast(`${team.name} already has a full squad`, 'error'); return false; }
     if (team._id === cur.currentBidTeam?._id) { showToast(`${team.shortName} already holds the highest bid`, 'error'); return false; }
+    if (!ready) { showToast('Loading team limits, try again in a moment', 'error'); return false; }
     if (amount > maxBid) {
-      showToast(`${team.shortName} max bid: ${formatCurrency(maxBid)}. Reserve ${formatCurrency(reserved)} for ${slots - 1} slots.`, 'error');
+      showToast(
+        reserve > 0
+          ? `${team.shortName} max bid: ${formatCurrency(maxBid)}. ${formatCurrency(reserve)} is kept for the ${requiredAfter} cheapest player${requiredAfter === 1 ? '' : 's'} still needed to reach the minimum squad.`
+          : `${team.shortName} max bid: ${formatCurrency(maxBid)}.`,
+        'error');
       return false;
     }
-    if (amount <= cur.currentBid) { showToast(`Bid must exceed ${formatCurrency(cur.currentBid)}`, 'error'); return false; }
+    const floor = minNextBid(cur);
+    if (amount < floor) { showToast(`Bid must be at least ${formatCurrency(floor)}`, 'error'); return false; }
     commit({
       ...cur,
       currentBid: amount,
@@ -216,7 +276,9 @@ export default function Auction() {
     navigator.vibrate?.(8);
   };
 
-  const handleSold = async () => {
+  // rid: one id per confirm sheet, so tapping Confirm twice (or retrying after a bad connection)
+  // can only ever record the sale once
+  const handleSold = async (rid) => {
     setLoading(true);
     try {
       const f0 = failRef.current;
@@ -227,21 +289,25 @@ export default function Auction() {
         return;
       }
       const cur = sessionRef.current;
-      await api.markSold(cur._id);
-      showToast(`SOLD! ${cur.player?.name} → ${cur.currentBidTeamName}`);
+      let already = false;
+      try { await api.markSold(cur._id, rid); }
+      catch (e) { if (e.code === 'DUPLICATE_REQUEST') already = true; else throw e; }
+      showToast(already ? `${cur.player?.name} was already recorded as sold` : `SOLD! ${cur.player?.name} → ${cur.currentBidTeamName}`);
       commit(null); setConfirmAction(null); setCustomMode(false); setCustomBid('');
       loadAll();
     } catch (e) { showToast(e.message, 'error'); }
     finally { setLoading(false); }
   };
 
-  const handleUnsold = async () => {
+  const handleUnsold = async (rid) => {
     setLoading(true);
     try {
       await flush();
       const cur = sessionRef.current;
-      await api.markUnsold(cur._id);
-      showToast(`${cur.player?.name} marked unsold`);
+      let already = false;
+      try { await api.markUnsold(cur._id, rid); }
+      catch (e) { if (e.code === 'DUPLICATE_REQUEST') already = true; else throw e; }
+      showToast(already ? `${cur.player?.name} was already marked unsold` : `${cur.player?.name} marked unsold`);
       commit(null); setConfirmAction(null);
       loadAll();
     } catch (e) { showToast(e.message, 'error'); }
@@ -258,8 +324,15 @@ export default function Auction() {
     } catch (e) { showToast(e.message, 'error'); }
   };
 
-  const askSold = () => hasBid && setConfirmAction({ type: 'sold', label: 'Confirm sale', fn: handleSold });
-  const askUnsold = () => setConfirmAction({ type: 'unsold', label: 'Mark as unsold?', fn: handleUnsold });
+  const askSold = () => {
+    if (!hasBid) return;
+    const rid = newRequestId();
+    setConfirmAction({ type: 'sold', label: 'Confirm sale', fn: () => handleSold(rid) });
+  };
+  const askUnsold = () => {
+    const rid = newRequestId();
+    setConfirmAction({ type: 'unsold', label: 'Mark as unsold?', fn: () => handleUnsold(rid) });
+  };
 
   // latest-closure keyboard handler (see the effect above)
   keyRef.current = (e) => {
@@ -448,7 +521,7 @@ export default function Auction() {
           <div className="a-dock">
             {customMode && (
               <div className="a-custom-row">
-                <input type="number" inputMode="numeric" autoFocus placeholder={`Exact amount above ${formatCurrency(nextBase)}, then tap a team`}
+                <input type="number" inputMode="numeric" autoFocus placeholder={`Exact amount (at least ${formatCurrency(minNextBid(currentAuction))}), then tap a team`}
                   value={customBid} onChange={e => setCustomBid(e.target.value)} />
               </div>
             )}
