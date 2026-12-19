@@ -1,4 +1,5 @@
-/* Players report as a table: one row per player, one column for every enabled field of the registration form.
+/* Registration report: one row per player, one column for every enabled field of the registration form
+   (this is where mobile and email are printed). Same look as the Players page report.
    If a value was changed after registering, the original is shown below it as "was ...".
    Pages are drawn in the browser so Marathi (Devanagari) text prints correctly. */
 
@@ -9,7 +10,6 @@ const LIBS = [
 const FONT_HREF = 'https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Inter:wght@400;600;700&display=swap';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const day = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== '';
 
 function loadScript(src) {
@@ -40,26 +40,27 @@ async function loadFonts() {
   } catch (e) { /* the system font is used instead */ }
 }
 
+/* same colours, header row, chips and zebra rows as the Players page report */
 const CSS = `
 .pdfpage,.pdfpage *{box-sizing:border-box}
-.pdfpage{position:relative;width:1123px;height:794px;overflow:hidden;background:#fff;color:#0b1b4d;padding:24px 28px 40px;font-family:'Inter','Noto Sans Devanagari','Nirmala UI',Arial,sans-serif;font-size:11px}
-.hd{display:flex;align-items:center;gap:14px;padding-bottom:8px;margin-bottom:8px;border-bottom:3px solid #e8b84a}
-.hd img{max-width:120px;max-height:48px;object-fit:contain}
-.hd h1{margin:0;font-size:19px;line-height:1.45;font-weight:700}
-.hd p{margin:0;color:#51608a;font-size:10.5px;line-height:1.5}
-.warn{margin:0 0 6px;font-size:9px;color:#8793b3}
-.slim{display:flex;justify-content:space-between;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid #dbe3f3;font-size:10px;color:#51608a;font-weight:600}
+.pdfpage{position:relative;width:1123px;height:794px;overflow:hidden;background:#fff;color:#0b1b4d;padding:34px 34px 44px;font-family:'Segoe UI','Inter','Noto Sans Devanagari','Nirmala UI',Arial,sans-serif;font-size:11px}
+.pdfpage h1{margin:0;font-size:23px;line-height:1.4;font-weight:700}
+.sub{margin:2px 0 10px;color:#566790;font-size:11px;line-height:1.5}
+.sum{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.sum span{padding:3px 10px;border-radius:99px;background:#eef2fb;font-weight:600;font-size:11px}
+.warn{margin-bottom:10px;padding:4px 8px;border-left:3px solid #c81e3a;background:#fdecef;color:#8a1428;font-size:10px;line-height:1.5}
+.slim{display:flex;justify-content:space-between;padding-bottom:6px;margin-bottom:10px;border-bottom:1px solid #dde4f1;font-size:10px;color:#566790;font-weight:600}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
 th{text-align:left;background:#0b1b4d;color:#fff;padding:6px 5px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
-td{padding:5px;border-bottom:1px solid #dbe3f3;vertical-align:top;overflow-wrap:anywhere;line-height:1.5}
+td{padding:5px;border-bottom:1px solid #dde4f1;vertical-align:middle;overflow-wrap:anywhere;line-height:1.45}
 tbody tr:nth-child(even) td{background:#f6f8fc}
-.cn{width:26px}
+.cn{width:28px}
 .nm{font-weight:700}
 .was{display:block;font-size:8px;color:#b45309;font-weight:600}
-.pend{display:block;font-size:8px;color:#475a85;font-weight:700}
+.pend{display:block;font-size:8px;color:#566790;font-weight:700}
 .mut{color:#9aa6c4}
-.pf{position:absolute;left:28px;right:28px;bottom:14px;display:flex;justify-content:space-between;font-size:9px;color:#8793b3}
-.empty{padding:40px 0;text-align:center;color:#51608a}
+.pf{position:absolute;left:34px;right:34px;bottom:16px;display:flex;justify-content:space-between;font-size:9px;color:#8793b3}
+.empty{padding:40px 0;text-align:center;color:#566790}
 `;
 
 const DEFAULT_FIELDS = [
@@ -69,7 +70,7 @@ const DEFAULT_FIELDS = [
 ].map(([key, label, builtin]) => ({ key, label, builtin }));
 
 const fieldsOf = (data) => (data.fields && data.fields.length ? data.fields : DEFAULT_FIELDS);
-const sizeFor = (n) => (n <= 8 ? 10.5 : n <= 11 ? 9.5 : n <= 14 ? 8.5 : 7.5);
+const sizeFor = (n) => (n <= 8 ? 11 : n <= 11 ? 10 : n <= 14 ? 9 : 8);
 
 /* current value and the value given at registration, for one form field */
 function valuesFor(p, f) {
@@ -103,11 +104,15 @@ const theadHtml = (fields) => `<thead><tr><th class="cn">#</th>${fields.map(f =>
 const tableOpen = (fields) => `<table style="font-size:${sizeFor(fields.length)}px">`;
 
 function headerHtml(data) {
-  return `<div class="hd">${data.event.logo ? `<img src="${esc(data.event.logo)}" crossorigin="anonymous" onerror="this.remove()">` : ''}
-    <div><h1>${esc(data.event.name)}</h1><p>Players report, ${data.players.length} players${data.event.season ? `, season ${esc(data.event.season)}` : ''}. Created on ${esc(day(data.generatedAt))}</p></div></div>
-    <div class="warn">Private contact details. Share only with the organisers. "was" shows the value given at registration when the player changed it later.</div>`;
+  const pl = data.players;
+  const pending = pl.filter(p => p.status === 'Pending approval').length;
+  const subtitle = data.event.season ? `Season ${esc(data.event.season)} · ` : '';
+  return `<h1>${esc(data.event.name)} - Registrations</h1>
+    <div class="sub">${subtitle}Generated ${esc(new Date(data.generatedAt || Date.now()).toLocaleString())}</div>
+    <div class="sum"><span>${pl.length} players</span>${pending ? `<span>${pending} waiting for approval</span>` : ''}</div>
+    <div class="warn">Confidential: contains mobile numbers and emails. For organisers only. "was" shows the value given at registration when the player changed it later.</div>`;
 }
-const slimHtml = (data) => `<div class="slim"><span>${esc(data.event.name)}</span><span>Players report</span></div>`;
+const slimHtml = (data) => `<div class="slim"><span>${esc(data.event.name)}</span><span>Registrations</span></div>`;
 
 function imagesReady(el) {
   const waits = [...el.querySelectorAll('img')].map(img => (img.complete ? null : new Promise(r => { img.onload = img.onerror = r; })));
@@ -161,7 +166,7 @@ export async function exportPlayersPdf(data, onProgress) {
       await new Promise(r => setTimeout(r));
     }
     const slug = String(data.event.name || 'auction').toLowerCase().replace(/[^a-z0-9\u0900-\u097F]+/gi, '-').replace(/^-|-$/g, '') || 'auction';
-    pdf.save(`${slug}-players-${new Date().toISOString().slice(0, 10)}.pdf`);
+    pdf.save(`${slug}-registrations-${new Date().toISOString().slice(0, 10)}.pdf`);
     return pages.length;
   } finally {
     host.remove();
@@ -174,11 +179,11 @@ export function printPlayersReport(data) {
   if (!w) throw new Error('Allow pop-ups for this site to print the report');
   const fields = fieldsOf(data);
   const rows = data.players.map((p, i) => rowHtml(p, i + 1, fields)).join('');
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(data.event.name)} players</title>
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(data.event.name)} registrations</title>
     <link rel="stylesheet" href="${FONT_HREF}"><style>${CSS}
     .pdfpage{width:auto!important;height:auto!important;overflow:visible!important;padding:0!important}
     thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
-    @page{size:A4 landscape;margin:10mm}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head>
+    @page{size:A4 landscape;margin:9mm}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head>
     <body><div class="pdfpage">${headerHtml(data)}${tableOpen(fields)}${theadHtml(fields)}<tbody>${rows}</tbody></table></div></body></html>`);
   w.document.close();
   setTimeout(() => w.print(), 1200);
