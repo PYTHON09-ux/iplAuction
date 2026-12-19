@@ -169,6 +169,16 @@ export default function RegistrationManager({ onCustomize }) {
     update({ updateFields: cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k] });
   };
 
+  const MODES = [
+    ['register', 'Registration only', { enabled: true, updateEnabled: false }],
+    ['both', 'Registration + updates', { enabled: true, updateEnabled: true }],
+    ['update', 'Updates only', { enabled: false, updateEnabled: true }],
+    ['off', 'Everything closed', { enabled: false, updateEnabled: false }],
+  ];
+  const currentMode = link
+    ? MODES.find(([, , v]) => v.enabled === !!link.enabled && v.updateEnabled === !!link.updateEnabled)?.[0]
+    : null;
+
   return (
     <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 16 }}>
       <div style={{ fontFamily: 'Rajdhani,sans-serif', fontSize: '1.05rem', fontWeight: 700, marginBottom: 4 }}>Player registration</div>
@@ -235,10 +245,15 @@ export default function RegistrationManager({ onCustomize }) {
 
           {/* the update link: which fields players already in the list can fill in */}
           <div style={{ border: '1px solid var(--border)', borderRadius: 10, marginBottom: 12, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}>
-              <input type="checkbox" checked={!!link.updateEnabled} onChange={e => update({ updateEnabled: e.target.checked })} />
-              Let players already in the list complete their details (same link)
-            </label>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>What can players do on this link?</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {MODES.map(([k, label, v]) => (
+                <button key={k} type="button" onClick={() => update(v)}
+                  style={{ ...btn, background: currentMode === k ? 'var(--accent)' : 'var(--bg3)', color: currentMode === k ? '#000' : 'var(--text)', borderColor: currentMode === k ? 'var(--accent)' : 'var(--border)' }}>
+                  {label}
+                </button>
+              ))}
+            </div>
             {link.updateEnabled && (
               <>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text3)', lineHeight: 1.5 }}>
