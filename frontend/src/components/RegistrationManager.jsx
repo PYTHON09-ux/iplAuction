@@ -35,7 +35,6 @@ function RegCard({ r, defaultBase, canMessage, onApprove, onReject, onDelete, on
             {[r.role, r.battingStyle, r.bowlingStyle, r.age && `Age ${r.age}`, r.jerseyNumber != null && `#${r.jerseyNumber}`].filter(Boolean).join(', ')}
           </div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text3)', lineHeight: 1.6 }}>📞 {r.mobile}{r.email ? `  ✉ ${r.email}` : ''}</div>
-          {r.motherName && <div style={{ fontSize: '0.74rem', color: 'var(--text2)', lineHeight: 1.6 }}>Mother: {r.motherName}</div>}
           {(r.answers || []).map(a => <div key={a.key} style={{ fontSize: '0.72rem', color: 'var(--text3)', lineHeight: 1.6 }}>{a.label}: {a.value}</div>)}
         </div>
         {!pending && <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 9px', borderRadius: 99, background: r.status === 'Approved' ? 'rgba(22,217,117,.14)' : 'rgba(240,74,74,.14)', color: r.status === 'Approved' ? 'var(--green)' : 'var(--red)' }}>{r.status}</span>}

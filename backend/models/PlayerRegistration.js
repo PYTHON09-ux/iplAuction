@@ -10,11 +10,6 @@ const registrationSchema = new mongoose.Schema({
   battingStyle: { type: String, enum: ['Right-Hand', 'Left-Hand'], default: 'Right-Hand' },
   bowlingStyle: { type: String, default: 'Right-Arm' },
   nationality: { type: String, default: 'Indian' },
-  // mother's name is compulsory for every new registration (unless the admin switched the field off)
-  motherName: {
-    type: String, trim: true, default: '',
-    required: [function () { return this.isNew && !(this.$locals && this.$locals.motherOptional); }, "Mother's name is required"],
-  },
   email: { type: String, trim: true, lowercase: true, default: '' },
   // answers to the custom fields of the form, with the label as it was when the player registered
   answers: [{ key: String, label: String, value: String, _id: false }],

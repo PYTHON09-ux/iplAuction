@@ -186,13 +186,12 @@ router.post('/public/:token', rateLimit(12, 60 * 60 * 1000), uploadPhoto, async 
     const dup = await PlayerRegistration.findOne({ auctionEvent: event._id, mobile: values.mobile, status: { $ne: 'Rejected' } });
     if (dup) return res.status(409).json({ error: 'This mobile number is already registered' });
 
-    const mother = fields.find(f => f.key === 'motherName');
+
     const reg = new PlayerRegistration({
       auctionEvent: event._id,
       name: values.name,
       mobile: values.mobile,
       role: values.role,
-      motherName: values.motherName || '',
       email: values.email || '',
       battingStyle: BATTING_LIST.includes(values.battingStyle) ? values.battingStyle : 'Right-Hand',
       bowlingStyle: values.bowlingStyle || 'Right-Arm',
@@ -203,7 +202,6 @@ router.post('/public/:token', rateLimit(12, 60 * 60 * 1000), uploadPhoto, async 
       imageUrl: file ? file.path : '',
       imagePublicId: file ? (file.filename || file.public_id || '') : '',
     });
-    reg.$locals.motherOptional = !mother || !mother.enabled || !mother.required;   // otherwise the model insists on it
     await reg.save();
 
     if (link.autoApprove) {
@@ -424,7 +422,7 @@ router.get('/admin/:eventId/export', auth, async (req, res) => {
     const fields = mergeFields(link?.formFields);
     const label = (k, d) => fields.find(f => f.key === k)?.label || d;
     const regJson = (r) => ({
-      mobile: r.mobile, email: r.email || '', motherName: r.motherName || '',
+      mobile: r.mobile, email: r.email || '',
       answers: (r.answers || []).map(a => ({ label: a.label, value: a.value })),
       status: r.status, registeredAt: r.createdAt,
     });
@@ -451,7 +449,7 @@ router.get('/admin/:eventId/export', auth, async (req, res) => {
     res.json({
       event: { name: event.name, season: event.season, logo: event.logo, description: event.description },
       generatedAt: new Date(),
-      labels: { motherName: label('motherName', "Mother's name"), mobile: label('mobile', 'Mobile number'), email: label('email', 'Email') },
+      labels: { mobile: label('mobile', 'Mobile number'), email: label('email', 'Email') },
       players: [...rows, ...pending],
     });
   } catch (err) { res.status(500).json({ error: err.message }); }

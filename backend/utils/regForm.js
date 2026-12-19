@@ -10,7 +10,6 @@ const CUSTOM_TYPES = ['text', 'textarea', 'number', 'email', 'tel', 'select', 'd
 const DEFAULT_FIELDS = [
   { key: 'photo', label: 'Photo', type: 'photo', required: true, enabled: true, builtin: true, locked: false },
   { key: 'name', label: 'Full name', type: 'text', required: true, enabled: true, builtin: true, locked: true },
-  { key: 'motherName', label: "Mother's name", type: 'text', required: true, enabled: true, builtin: true, locked: false },
   { key: 'mobile', label: 'Mobile number', type: 'tel', required: true, enabled: true, builtin: true, locked: true, placeholder: '10 digit number', help: 'Your number is seen only by the organisers. It is never shown on the auction screen.' },
   { key: 'email', label: 'Email', type: 'email', required: false, enabled: true, builtin: true, locked: false },
   { key: 'role', label: 'Playing role', type: 'select', required: true, enabled: true, builtin: true, locked: true, options: ROLES, fixedOptions: true },

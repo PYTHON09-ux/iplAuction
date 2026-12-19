@@ -135,7 +135,6 @@ export const api = {
         team: p.team ? { name: p.team } : null,
         mobile: reg.mobile || '',
         email: reg.email || '',
-        motherName: reg.motherName || '',
         jerseySize: size || '',
       };
     }));
