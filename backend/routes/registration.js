@@ -285,7 +285,7 @@ router.get('/public/:token/player/:id', updLimit, async (req, res) => {
 
 router.put('/public/:token/player/:id', updLimit, uploadPhoto, async (req, res) => {
   const file = photoFile(req);
-  const drop = () => (file?.filename ? cloudinary.uploader.destroy(file.filename).catch(() => {}) : null);
+  const drop = () => (file?.filename ? cloudinary.uploader.destroy(file.filename).catch(() => { }) : null);
   try {
     const ctx = await loadUpdate(req, res);
     if (!ctx) return drop();
@@ -308,7 +308,7 @@ router.put('/public/:token/player/:id', updLimit, uploadPhoto, async (req, res) 
       if (i >= 0) player.answers[i] = a; else player.answers.push(a);
     }
     if (file && photoOpen) {
-      if (player.imagePublicId) await cloudinary.uploader.destroy(player.imagePublicId).catch(() => {});
+      if (player.imagePublicId) await cloudinary.uploader.destroy(player.imagePublicId).catch(() => { });
       player.imageUrl = file.path;
       player.imagePublicId = file.filename || file.public_id || '';
     } else if (file) drop();
@@ -352,8 +352,8 @@ router.put('/admin/:eventId/link', auth, async (req, res) => {
     if (typeof req.body.updateEnabled === 'boolean') link.updateEnabled = req.body.updateEnabled;
     if (typeof req.body.updateLockFilled === 'boolean') link.updateLockFilled = req.body.updateLockFilled;
     if (Array.isArray(req.body.updateFields)) {
-    const ok = new Set(mergeFields(link.formFields).filter(f => f.type === 'photo' || !f.builtin || UPDATABLE_BUILTIN.includes(f.key)).map(f => f.key));
-    link.updateFields = req.body.updateFields.filter(k => ok.has(k));
+      const ok = new Set(mergeFields(link.formFields).filter(f => f.type === 'photo' || !f.builtin || UPDATABLE_BUILTIN.includes(f.key)).map(f => f.key));
+      link.updateFields = req.body.updateFields.filter(k => ok.has(k));
     }
 
     await link.save();
@@ -431,6 +431,8 @@ router.get('/admin/:eventId/export', auth, async (req, res) => {
     const byPlayer = new Map(regs.filter(r => r.player).map(r => [String(r.player), r]));
 
     const rows = players.map(p => ({
+      _id: p._id,
+      answers: (p.answers || []).map(a => ({ key: a.key, label: a.label, value: a.value })),
       name: p.name, role: p.role, status: p.status, basePrice: p.basePrice, soldPrice: p.soldPrice,
       team: p.team ? p.team.name : '', imageUrl: p.imageUrl, age: p.age, jerseyNumber: p.jerseyNumber,
       battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, nationality: p.nationality,
@@ -440,10 +442,10 @@ router.get('/admin/:eventId/export', auth, async (req, res) => {
 
     const pending = req.query.pending === '1'
       ? regs.filter(r => r.status === 'Pending').map(r => ({
-          name: r.name, role: r.role, status: 'Pending approval', basePrice: null, soldPrice: null, team: '',
-          imageUrl: r.imageUrl, age: r.age, jerseyNumber: r.jerseyNumber, battingStyle: r.battingStyle,
-          bowlingStyle: r.bowlingStyle, nationality: r.nationality, stats: r.stats || {}, registration: regJson(r),
-        }))
+        name: r.name, role: r.role, status: 'Pending approval', basePrice: null, soldPrice: null, team: '',
+        imageUrl: r.imageUrl, age: r.age, jerseyNumber: r.jerseyNumber, battingStyle: r.battingStyle,
+        bowlingStyle: r.bowlingStyle, nationality: r.nationality, stats: r.stats || {}, registration: regJson(r),
+      }))
       : [];
 
     res.json({

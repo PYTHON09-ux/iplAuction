@@ -122,6 +122,24 @@ export const api = {
   notifyRegistration: (id, channel, kind) => fetch(`${BASE}/events/register/admin/registration/${id}/notify`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ channel, kind }) }).then(handle),
   fetchRegStats: (id) => fetch(`${BASE}/events/register/admin/registration/${id}/fetch-stats`, { method: 'POST', headers: authHeaders() }).then(handle),
 
+  // players pdf export (admin)
+  exportPlayers: (params = {}) => {
+  if (!params.auctionEvent) return Promise.reject(new Error('Select an auction first'));
+  return fetch(`${BASE}/events/register/admin/${params.auctionEvent}/export`, { headers: authHeaders() })
+    .then(handle)
+    .then(d => d.players.map(p => {
+      const reg = p.registration || {};
+      const size = [...(p.answers || []), ...(reg.answers || [])].find(a => /jersey\s*size/i.test(a.label || ''))?.value;
+      return {
+        ...p,
+        team: p.team ? { name: p.team } : null,
+        mobile: reg.mobile || '',
+        email: reg.email || '',
+        motherName: reg.motherName || '',
+        jerseySize: size || '',
+      };
+    }));
+},
   // Seed (admin)
   seedDemo: () => fetch(`${BASE}/seed/demo`, { method: 'POST', headers: authHeaders() }).then(handle),
   resetAuction: (auctionEvent) => fetch(`${BASE}/seed/reset`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ auctionEvent }) }).then(handle),
