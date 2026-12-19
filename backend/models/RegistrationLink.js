@@ -14,6 +14,10 @@ const registrationLinkSchema = new mongoose.Schema({
   smsTemplate: { type: String, default: '' },        // {name} and {event} are filled in
   callTemplate: { type: String, default: '' },
   approveTemplate: { type: String, default: '' },
+
+  updateEnabled: { type: Boolean, default: false },     // existing players can complete their details
+  updateFields: { type: [String], default: [] },        // form field keys they may fill
+  updateLockFilled: { type: Boolean, default: false },  // true: fields that already have a value are read-only
 }, { timestamps: true });
 
 module.exports = mongoose.model('RegistrationLink', registrationLinkSchema);
