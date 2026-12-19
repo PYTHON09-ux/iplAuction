@@ -16,6 +16,8 @@ function RegCard({ r, defaultBase, canMessage, onApprove, onReject, onDelete, on
   const kind = r.status === 'Approved' ? 'approved' : 'registered';
   const lastEmail = [...(r.notifications || [])].reverse().find(n => n.channel === 'email');
 
+  const [formFields, setFormFields] = useState([]);
+
   const fetchStats = async () => {
     setBusy(true);
     const s = await onStats(r);
@@ -95,8 +97,9 @@ export default function RegistrationManager({ onCustomize }) {
   const load = async () => {
     if (!eventId) { setLink(null); setRegs([]); return; }
     try {
-      const [l, list] = await Promise.all([api.getRegLink(eventId), api.getRegistrations(eventId)]);
+      const [l, list, form] = await Promise.all([api.getRegLink(eventId), api.getRegistrations(eventId), api.getRegForm(eventId)]);
       setLink(l); setRegs(list);
+      setFormFields(form.fields || []);
       if (tplFor.current !== eventId) {           // fill the text boxes once, never while someone is typing
         tplFor.current = eventId;
         setTpl({ registerTemplate: l.registerTemplate, approveTemplate: l.approveTemplate });
@@ -158,6 +161,13 @@ export default function RegistrationManager({ onCustomize }) {
   const shown = regs.filter(r => r.status === tab);
   const counts = link?.counts || { Pending: 0, Approved: 0, Rejected: 0 };
   const emailReady = !!link?.email?.configured;
+
+  const UPDATABLE = ['age', 'jerseyNumber', 'battingStyle', 'bowlingStyle', 'nationality'];
+  const updatable = formFields.filter(f => f.enabled && (f.type === 'photo' || !f.builtin || UPDATABLE.includes(f.key)));
+  const toggleField = (k) => {
+    const cur = link.updateFields || [];
+    update({ updateFields: cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k] });
+  };
 
   return (
     <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 16 }}>
@@ -222,6 +232,33 @@ export default function RegistrationManager({ onCustomize }) {
               </div>
             )}
           </div>
+
+          // new section for the update link and which fields can be filled in by players already in the list
+          <div style={{ border: '1px solid var(--border)', borderRadius: 10, marginBottom: 12, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}>
+              <input type="checkbox" checked={!!link.updateEnabled} onChange={e => update({ updateEnabled: e.target.checked })} />
+              Let players already in the list complete their details (same link)
+            </label>
+            {link.updateEnabled && (
+              <>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text3)', lineHeight: 1.5 }}>
+                  Players search their name, then fill only the fields ticked below. Add fields like "Jersey size" under Customize form.
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {updatable.map(f => (
+                    <label key={f.key} style={{ ...btn, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <input type="checkbox" checked={(link.updateFields || []).includes(f.key)} onChange={() => toggleField(f.key)} /> {f.label}
+                    </label>
+                  ))}
+                </div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.76rem', color: 'var(--text2)', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={!!link.updateLockFilled} onChange={e => update({ updateLockFilled: e.target.checked })} />
+                  Lock fields that already have a value (players can only fill what is missing)
+                </label>
+              </>
+            )}
+          </div>
+
 
           <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
             {['Pending', 'Approved', 'Rejected'].map(t => (
