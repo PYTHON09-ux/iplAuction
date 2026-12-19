@@ -88,6 +88,11 @@ export const api = {
   regenTeamCode: (teamId) => fetch(`${BASE}/events/portal/admin/team/${teamId}/regenerate`, { method: 'POST', headers: authHeaders() }).then(handle),
   setTeamAccess: (teamId, enabled) => fetch(`${BASE}/events/portal/admin/team/${teamId}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ enabled }) }).then(handle),
 
+  // Existing players complete their details (public link)
+  findPlayer: (token, q) => fetch(`${BASE}/events/register/public/${token}/find?q=${encodeURIComponent(q)}`).then(handleSoft),
+  getPlayerForUpdate: (token, id) => fetch(`${BASE}/events/register/public/${token}/player/${id}`).then(handleSoft),
+  savePlayerUpdate: (token, id, fd) => fetch(`${BASE}/events/register/public/${token}/player/${id}`, { method: 'PUT', body: fd }).then(handleSoft),
+  
   // Player self registration (public link)
   getRegisterInfo: (token) => fetch(`${BASE}/events/register/public/${token}`).then(handleSoft),
   submitRegistration: (token, fd) => fetch(`${BASE}/events/register/public/${token}`, { method: 'POST', body: fd }).then(handleSoft),
