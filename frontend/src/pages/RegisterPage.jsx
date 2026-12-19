@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../utils/api';
 import RegFieldInput, { FIELD_CSS } from '../components/RegFieldInput';
+import { shrink } from '../utils/shrinkImage'
+import UpdateDetails from '../components/UpdateDetails';
+
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@500;600;700;800&display=swap');
@@ -50,18 +53,7 @@ const CSS = `
 ${FIELD_CSS}
 `;
 
-/* shrinks the photo before upload so a phone camera picture is not 8 MB */
-async function shrink(file, max = 900) {
-  try {
-    const bmp = await createImageBitmap(file);
-    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
-    return blob ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file;
-  } catch (e) { return file; }
-}
+
 
 export default function RegisterPage({ token }) {
   const [info, setInfo] = useState(null);
@@ -73,13 +65,17 @@ export default function RegisterPage({ token }) {
   const [err, setErr] = useState('');
   const [done, setDone] = useState(null);
   const fileRef = useRef(null);
+  const [mode, setMode] = useState('new');
 
   useEffect(() => { document.title = 'Player registration'; }, []);
 
   const startValues = (fields) => Object.fromEntries((fields || []).filter(f => f.defaultValue).map(f => [f.key, f.defaultValue]));
 
   useEffect(() => {
-    api.getRegisterInfo(token).then(r => { setInfo(r); setVals(startValues(r.fields)); }).catch(e => setLoadErr(e.message));
+    api.getRegisterInfo(token).then(r => {
+      setInfo(r); setVals(startValues(r.fields));
+      if (!r.enabled && r.updateEnabled) setMode('update');
+    }).catch(e => setLoadErr(e.message));
   }, [token]);
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
@@ -135,8 +131,10 @@ export default function RegisterPage({ token }) {
     body = <div className="rg-card rg-closed"><h2>Link not valid</h2><p>{loadErr}. Ask the organiser for the current link.</p></div>;
   } else if (!info) {
     body = <div className="rg-card rg-closed"><p>Loading…</p></div>;
-  } else if (!info.enabled) {
-    body = <div className="rg-card rg-closed"><h2>Registration is closed</h2><p>The organiser has switched registration off for now. Please check back later.</p></div>;
+  } else if (!info.enabled && !info.updateEnabled) {
+    body = <div className="rg-card rg-closed"> ...unchanged... </div>;
+  } else if (mode === 'update' && info.updateEnabled) {
+    body = <UpdateDetails token={token} />;
   } else if (done) {
     body = (
       <div className="rg-card rg-done">
@@ -199,6 +197,16 @@ export default function RegisterPage({ token }) {
           <h1>{info?.event?.name || 'Player registration'}</h1>
           <p>{info?.event?.season ? `Season ${info.event.season}. ` : ''}Register to play in the auction</p>
         </div>
+
+      //Show a switch above body only when both modes are on:
+        {info?.enabled && info?.updateEnabled && !done && (
+          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+            {[['new', 'New registration'], ['update', 'Already in the list?']].map(([k, l]) => (
+              <button key={k} type="button" className="rg-pick" style={{ flex: 1, marginTop: 0, background: mode === k ? 'var(--orange)' : 'var(--bg)', color: mode === k ? '#1a0f00' : 'var(--text)' }} onClick={() => setMode(k)}>{l}</button>
+            ))}
+          </div>
+        )}
+
         {body}
       </div>
     </div>
