@@ -391,18 +391,18 @@ const CSS = `
 .sp-card img{display:block;max-height:clamp(70px,24vh,250px);max-width:100%;object-fit:contain}
 .sp-card .mono{width:clamp(110px,16vh,190px);height:clamp(110px,16vh,190px);border-radius:16px;font-size:clamp(3rem,7vh,5.5rem)}
 .sp-nm{font-family:var(--disp);font-weight:800;line-height:1.12;font-size:clamp(2.2rem,5vw,5.2rem);overflow-wrap:anywhere;padding-block:.04em}
+
+/* players slide: round photo with the name beside it */
 .pl-count{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted);margin-top:-6px}
-.pl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.4vh,14px);width:100%;max-width:1100px}
-.pl-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;border-radius:12px;background:var(--bc-card);border:1px solid var(--bc-line);border-top:3px solid var(--gold);min-width:0}
-.pl-ph{width:100%;height:clamp(64px,15vh,170px);border-radius:8px;background:linear-gradient(160deg,var(--pn1),var(--pn2));display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:var(--disp);font-weight:800;font-size:1.8rem}
-.pl-ph img{max-width:100%;max-height:100%;object-fit:contain}
-.pl-card b{width:100%;font-size:clamp(.82rem,1.3vh + .4rem,1.05rem);line-height:1.5;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pl-card small{font-size:11px;color:var(--bc-muted)}
-.pl-price{margin-top:2px;padding:2px 10px;border-radius:4px;background:var(--gold);color:#101828;font-family:var(--disp);font-weight:800;font-size:clamp(1rem,1.8vh + .3rem,1.35rem);line-height:1.3}
+.pl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2vh,22px) clamp(16px,3vw,40px);width:100%;max-width:1500px}
+.pl-row{display:flex;align-items:center;gap:clamp(12px,1.6vw,24px);min-width:0;padding:clamp(5px,.9vh,10px) clamp(16px,2vw,32px) clamp(5px,.9vh,10px) clamp(5px,.9vh,10px);border-radius:999px;background:var(--bc-card);border:1px solid var(--bc-line)}
+.pl-ph{flex:none;width:clamp(54px,10vh,110px);height:clamp(54px,10vh,110px);border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--pn1),var(--pn2));border:3px solid var(--gold);color:#fff;font-family:var(--disp);font-weight:800;font-size:1.6rem}
+.pl-ph img{width:100%;height:100%;object-fit:cover;object-position:center 15%}
+.pl-row b{min-width:0;text-align:left;font-family:var(--disp);font-weight:800;line-height:1.2;font-size:clamp(1.3rem,3vh,2.6rem);overflow-wrap:anywhere}
+
 .wait{display:flex;flex-direction:column;align-items:center;gap:10px}
 .wait b{font-family:var(--disp);font-weight:800;font-size:clamp(2rem,4vw,4rem);line-height:1.2}
 .wait-ic{width:64px;height:64px;border-radius:50%;background:var(--bc-card);border:1px solid var(--bc-line);display:flex;align-items:center;justify-content:center;color:var(--gold)}
-/* rolling list of the players still to come */
 /* last result / paused panel text */
 .rs-kick{display:flex;align-items:center;gap:9px;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
 .rs-photo{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
@@ -494,13 +494,11 @@ const CSS = `
 .vp-chat-in{flex:1;display:flex;flex-direction:column;overflow:hidden}
 .vp-foot{text-align:center;padding:6px 8px calc(6px + var(--sab));font-size:11px;color:var(--faint);border-top:1px solid var(--line);background:var(--surface);flex-shrink:0}
 
-/* ── fullscreen ── */
-.fs-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(14px + var(--sat)) 24px 12px;flex-shrink:0}
-.fs-top::after{content:"";position:absolute;left:24px;right:24px;bottom:0;height:2px;background:linear-gradient(90deg,var(--gold),transparent)}
-.fs-brand{display:flex;align-items:center;gap:16px;min-width:0}
-.fs-name{font-family:var(--disp);font-weight:800;line-height:1.15;font-size:clamp(1.5rem,2.8vw,2.8rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fs-sub{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-top:2px}
-.vp.fs .vp-main{grid-template-columns:1fr;padding:8px 24px 18px}
+/* ── fullscreen: no header, the slides use the whole screen ── */
+.fs-tools{position:absolute;z-index:50;right:14px;bottom:12px;padding:6px 8px;border-radius:12px;background:var(--scrim);opacity:0;transition:opacity .25s}
+.fs-tools:hover,.fs-tools:focus-within{opacity:1}
+@media (hover:none){.fs-tools{opacity:.6}}
+.vp.fs .vp-main{grid-template-columns:1fr;padding:10px 12px}
 .vp.fs .vp-stage{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px}
 .vp.fs .vp-info{background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(10px);padding:clamp(20px,2.6vw,44px);gap:clamp(12px,2vh,22px)}
 .vp.fs .vp-name{font-size:clamp(3rem,6.4vw,7.6rem)}
@@ -511,6 +509,19 @@ const CSS = `
 .vp.fs .vp-hist-row{font-size:clamp(1.5rem,2.8vw,3.2rem);padding:clamp(8px,1.4vh,14px) 22px}
 .vp.fs .vp-num b{font-size:clamp(2rem,3.2vw,3.8rem)}
 .vp.fs .stg{border-color:var(--bc-line)}
+.vp.fs .h-line{font-size:clamp(13px,1.5vw,22px)}
+.vp.fs .pl-count{font-size:clamp(12px,1.2vw,18px)}
+.vp.fs .pl-grid{max-width:min(1750px,94vw)}
+.vp.fs .pl-ph{width:clamp(60px,10.5vh,130px);height:clamp(60px,10.5vh,130px)}
+.vp.fs .pl-row b{font-size:clamp(1.5rem,3.6vh,3.2rem)}
+.vp.fs .tile{width:clamp(130px,14vw,230px)}
+.vp.fs .tile b{font-size:clamp(12px,1.3vw,20px)}
+.vp.fs .tile small{font-size:clamp(11px,1vw,15px)}
+.vp.fs .kpi{min-width:clamp(130px,14vw,230px)}
+.vp.fs .kpi b{font-size:clamp(2rem,3.6vw,4rem)}
+.vp.fs .id-desc{font-size:clamp(14px,1.6vw,24px)}
+.vp.fs .sp-card{min-width:clamp(260px,34vw,620px)}
+.vp.fs .sp-card img{max-height:clamp(90px,28vh,320px)}
 
 /* ── tablet ── */
 @media (max-width:1100px){
@@ -556,8 +567,8 @@ const CSS = `
   .pn{clip-path:polygon(0 0,100% 0,100% 92.5%,0 98.5%)}
   .pn.col{padding:56px 18px 24px}
   .deck{padding:22px 14px 40px;min-height:440px}
-  .pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .pl-ph{height:clamp(70px,14vh,110px)}
+  .pl-grid{grid-template-columns:1fr;gap:8px}
+  .pl-ph{width:clamp(48px,12vw,64px);height:clamp(48px,12vw,64px)}
   .stg-pill{font-size:10px;padding:6px 11px}
   .vp-dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:4500;gap:8px;padding:8px 12px calc(8px + var(--sab));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line2)}
   .vp-dock button{position:relative;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-size:13px;font-weight:700;cursor:pointer;min-height:46px;-webkit-tap-highlight-color:transparent}
@@ -576,7 +587,6 @@ const CSS = `
   .vp.fs .vp-stage{display:grid;grid-template-columns:1fr;grid-template-rows:36% 1fr}
   .vp.fs .vp-photo{height:auto;min-height:0;max-height:none}
   .vp.fs .vp-info{overflow-y:auto}
-  .fs-top{padding:calc(10px + var(--sat)) 14px 8px}
 }
 `;
 
@@ -735,7 +745,8 @@ function AnnounceBanner({ seconds, onDone }) {
 
 /* ───────────────────────── presentation stage (before the auction, between players, paused) ───────────────────────── */
 
-/* full slide with the players still to come, shown a page at a time */
+/* full slide with the players still to come, shown a page at a time:
+   a round photo with the player's name beside it */
 function PlayersSlide({ list, from, total }) {
   return (
     <div className="slide">
@@ -743,11 +754,9 @@ function PlayersSlide({ list, from, total }) {
       <div className="pl-count rv" style={{ '--d': '.1s' }}>{from + 1} to {from + list.length} of {total}</div>
       <div className="pl-grid">
         {list.map((p, i) => (
-          <div className="pl-card rv" key={p._id} style={{ '--d': `${0.12 + i * 0.06}s` }}>
+          <div className="pl-row rv" key={p._id} style={{ '--d': `${0.12 + i * 0.06}s` }}>
             <div className="pl-ph">{p.imageUrl ? <img src={p.imageUrl} alt="" /> : initials(p.name)}</div>
             <b className={dv(p.name).trim()}>{p.name}</b>
-            <small>{p.role}</small>
-            <span className="pl-price">{formatCurrency(p.basePrice)}</span>
           </div>
         ))}
       </div>
@@ -832,7 +841,7 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
   if (fullscreen) slides.push({ t: 'id', ms: 11000 });
   if (pre) {
     const avail = players.filter(p => p.status === 'Available');
-    const per = mobile ? 4 : 8;
+    const per = mobile ? 5 : fullscreen ? 12 : 8;          // more players fit when the header is gone
     const shown = avail.slice(0, per * 5);                 // at most five pages
     for (let i = 0; i < shown.length; i += per) slides.push({ t: 'players', from: i, list: shown.slice(i, i + per), total: avail.length, ms: 9500 });
   }
@@ -1261,16 +1270,8 @@ function ViewerMain({ token }) {
         {intro && cinematic && !popup && <IntroOverlay key={intro._id} player={intro} seconds={ANNOUNCE_SECONDS} onDone={() => setIntro(null)} />}
 
         {fullscreen ? (
-          <header className="fs-top">
-            <div className="fs-brand">
-              {event.logo && <Banner src={event.logo} mh="clamp(46px,9vh,92px)" mw="34vw" />}
-              <div style={{ minWidth: 0 }}>
-                <div className={`fs-name${dv(event.name)}`}>{event.name}</div>
-                <div className="fs-sub">Live auction{event.season ? `, season ${event.season}` : ''}</div>
-              </div>
-            </div>
-            {toolsJsx}
-          </header>
+          /* no header in fullscreen: only a small floating bar (shows on hover) with exit, theme and live status */
+          <div className="fs-tools">{toolsJsx}</div>
         ) : (
           <>
             <header className="vp-head">
