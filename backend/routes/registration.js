@@ -10,6 +10,8 @@ const rateLimit = require('../utils/rateLimit');
 const { uploadAuction } = require('../middleware/cloudinary');
 const { lookupStats } = require('../services/cricheroes');
 const email = require('../services/email');
+const { cloudinary } = require('../middleware/cloudinary');
+const { fuzzyFind } = require('../utils/fuzzy');
 const { mergeFields, publicFields, ROLES: ROLE_LIST, BATTING: BATTING_LIST, DEFAULT_FIELDS } = require('../utils/regForm');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -161,6 +163,7 @@ router.get('/public/:token', async (req, res) => {
     if (!event) return res.status(404).json({ error: 'Auction not found' });
     res.json({
       enabled: link.enabled,
+      updateEnabled: link.updateEnabled,
       event: { name: event.name, logo: event.logo, season: event.season, description: event.description },
       fields: publicFields(mergeFields(link.formFields)),
     });
@@ -216,6 +219,104 @@ router.post('/public/:token', rateLimit(12, 60 * 60 * 1000), uploadPhoto, async 
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
+/* ───────────── existing players complete their details ───────────── */
+
+// identity and private fields can never be changed from the public page
+const UPDATABLE_BUILTIN = ['age', 'jerseyNumber', 'battingStyle', 'bowlingStyle', 'nationality'];
+const updLimit = rateLimit(60, 10 * 60 * 1000);
+
+const updatableFields = (link) => mergeFields(link.formFields).filter(f =>
+  f.enabled && (link.updateFields || []).includes(f.key) && (f.type === 'photo' || !f.builtin || UPDATABLE_BUILTIN.includes(f.key)));
+
+function currentValues(player, fields) {
+  const v = {};
+  for (const f of fields) {
+    if (f.type === 'photo') continue;
+    const val = f.builtin ? player[f.key] : (player.answers || []).find(a => a.key === f.key)?.value;
+    if (val === undefined || val === null || val === '') continue;
+    if (f.type === 'select' && !(f.options || []).includes(String(val))) continue;   // stale value: show as empty
+    v[f.key] = String(val);
+  }
+  return v;
+}
+const lockedKeys = (player, fields, link) => {
+  if (!link.updateLockFilled) return [];
+  const v = currentValues(player, fields);
+  return fields.filter(f => (f.type === 'photo' ? !!player.imageUrl : v[f.key] !== undefined)).map(f => f.key);
+};
+
+async function loadUpdate(req, res, withPlayer = true) {
+  const link = await RegistrationLink.findOne({ token: String(req.params.token).toUpperCase() });
+  if (!link) { res.status(404).json({ error: 'This link is not valid' }); return null; }
+  if (!link.updateEnabled) { res.status(403).json({ error: 'Updating details is switched off right now' }); return null; }
+  const event = await AuctionEvent.findById(link.auctionEvent);
+  if (!event) { res.status(404).json({ error: 'Auction not found' }); return null; }
+  const fields = updatableFields(link);
+  if (!withPlayer) return { link, event, fields };
+  const player = await Player.findOne({ _id: req.params.id, auctionEvent: event._id });
+  if (!player) { res.status(404).json({ error: 'Player not found' }); return null; }
+  return { link, event, fields, player };
+}
+
+// nothing is listed: a name must be typed, only close matches come back, no private data
+router.get('/public/:token/find', updLimit, async (req, res) => {
+  try {
+    const ctx = await loadUpdate(req, res, false);
+    if (!ctx) return;
+    const players = await Player.find({ auctionEvent: ctx.event._id }).select('name role').lean();
+    res.json(fuzzyFind(req.query.q, players, p => p.name).map(p => ({ _id: p._id, name: p.name, role: p.role })));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// the fields this player may fill, with what is already there
+router.get('/public/:token/player/:id', updLimit, async (req, res) => {
+  try {
+    const ctx = await loadUpdate(req, res);
+    if (!ctx) return;
+    const { link, fields, player } = ctx;
+    res.json({
+      player: { name: player.name, imageUrl: player.imageUrl || '' },
+      fields: publicFields(fields),
+      values: currentValues(player, fields),
+      locked: lockedKeys(player, fields, link),
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.put('/public/:token/player/:id', updLimit, uploadPhoto, async (req, res) => {
+  const file = photoFile(req);
+  const drop = () => (file?.filename ? cloudinary.uploader.destroy(file.filename).catch(() => {}) : null);
+  try {
+    const ctx = await loadUpdate(req, res);
+    if (!ctx) return drop();
+    const { link, fields, player } = ctx;
+    const locked = new Set(lockedKeys(player, fields, link));
+    const photoF = fields.find(f => f.type === 'photo');
+    const photoOpen = photoF && !locked.has(photoF.key);
+    const editable = fields.filter(f => !locked.has(f.key)).map(f => ({ ...f, required: false }));   // partial fill is fine
+
+    const { error, values, answers } = readSubmission(editable, req.body, photoOpen ? file : null);
+    if (error) return drop(), res.status(400).json({ error });
+
+    if (values.jerseyNumber !== undefined) {
+      const clash = await Player.exists({ auctionEvent: ctx.event._id, jerseyNumber: values.jerseyNumber, _id: { $ne: player._id } });
+      if (clash) return drop(), res.status(400).json({ error: `Jersey number ${values.jerseyNumber} is already taken. Please choose another` });
+    }
+    UPDATABLE_BUILTIN.forEach(k => { if (values[k] !== undefined) player[k] = values[k]; });
+    for (const a of answers) {
+      const i = player.answers.findIndex(x => x.key === a.key);
+      if (i >= 0) player.answers[i] = a; else player.answers.push(a);
+    }
+    if (file && photoOpen) {
+      if (player.imagePublicId) await cloudinary.uploader.destroy(player.imagePublicId).catch(() => {});
+      player.imageUrl = file.path;
+      player.imagePublicId = file.filename || file.public_id || '';
+    } else if (file) drop();
+    await player.save();
+    res.json({ ok: true, imageUrl: player.imageUrl || '' });
+  } catch (err) { drop(); res.status(400).json({ error: err.message }); }
+});
+
 /* ───────────── admin ───────────── */
 
 const linkJson = async (link) => {
@@ -231,6 +332,7 @@ const linkJson = async (link) => {
     registerTemplate: link.registerTemplate || '', approveTemplate: link.approveTemplate || '',
     defaults: { register: DEFAULT_REGISTER, approve: DEFAULT_APPROVE },
     email: email.status(),
+    updateEnabled: link.updateEnabled, updateFields: link.updateFields || [], updateLockFilled: link.updateLockFilled,
   };
 };
 
@@ -246,6 +348,14 @@ router.put('/admin/:eventId/link', auth, async (req, res) => {
     if (typeof req.body.autoApprove === 'boolean') link.autoApprove = req.body.autoApprove;
     ['emailOnRegister', 'emailOnApprove'].forEach(k => { if (typeof req.body[k] === 'boolean') link[k] = req.body[k]; });
     ['registerTemplate', 'approveTemplate'].forEach(k => { if (typeof req.body[k] === 'string') link[k] = req.body[k].trim().slice(0, 1000); });
+
+    if (typeof req.body.updateEnabled === 'boolean') link.updateEnabled = req.body.updateEnabled;
+    if (typeof req.body.updateLockFilled === 'boolean') link.updateLockFilled = req.body.updateLockFilled;
+    if (Array.isArray(req.body.updateFields)) {
+    const ok = new Set(mergeFields(link.formFields).filter(f => f.type === 'photo' || !f.builtin || UPDATABLE_BUILTIN.includes(f.key)).map(f => f.key));
+    link.updateFields = req.body.updateFields.filter(k => ok.has(k));
+    }
+
     await link.save();
     res.json(await linkJson(link));
   } catch (err) { res.status(500).json({ error: err.message }); }
