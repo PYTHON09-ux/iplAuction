@@ -88,7 +88,6 @@ function cellsFor(p, labels) {
   const r = p.registration;
   const reg = [];
   if (r) {
-    reg.push({ label: labels.motherName, value: r.motherName || '-' });
     reg.push({ label: labels.mobile, value: r.mobile || '-' });
     reg.push({ label: labels.email, value: r.email || '-' });
     (r.answers || []).forEach(a => reg.push({ label: a.label, value: a.value || '-', wide: String(a.value || '').length > 40 }));

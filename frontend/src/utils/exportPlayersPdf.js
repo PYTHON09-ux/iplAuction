@@ -50,7 +50,6 @@ function row(p, i) {
     <td>${esc(p.battingStyle || '-')}<br><span class="muted">${esc(p.bowlingStyle || '-')}</span></td>
     <td>${esc(p.age ?? '-')}<br><span class="muted">${esc(p.nationality || '')}</span></td>
     <td>${p.jerseyNumber != null && p.jerseyNumber !== '' ? `#${esc(p.jerseyNumber)}` : '-'}<br><span class="muted">${esc(p.jerseySize || '-')}</span></td>
-    <td>${esc(p.motherName || '-')}</td>
     <td>${esc(p.mobile || '-')}</td>
     <td>${esc(p.email || '-')}</td>
     <td>M ${esc(st.matches ?? 0)} · R ${esc(st.runs ?? 0)}<br>W ${esc(st.wickets ?? 0)} · Avg ${esc(st.average ?? 0)}</td>
@@ -74,7 +73,6 @@ export function buildPlayersReport(rows, meta = {}) {
   <table>
     <thead><tr>
       <th class="c-n">#</th><th class="c-p">Player</th><th class="c-r">Role</th><th class="c-s">Bat / Bowl</th><th class="c-a">Age</th>
-      <th class="c-j">Jersey</th><th class="c-m">Mother's name</th><th class="c-t">Mobile</th><th class="c-e">Email</th>
       <th class="c-st">Stats</th><th class="c-b">Base</th><th class="c-x">Status</th>
     </tr></thead>
     <tbody>${rows.map(row).join('')}</tbody>
