@@ -25,8 +25,8 @@ th { text-align: left; background: #0b1b4d; color: #fff; padding: 5px 5px; font-
 td { padding: 4px 5px; border-bottom: 1px solid #dde4f1; vertical-align: middle; overflow-wrap: anywhere; line-height: 1.3; }
 tr { break-inside: avoid; page-break-inside: avoid; }
 tbody tr:nth-child(even) td { background: #f6f8fc; }
-.c-n { width: 3%; } .c-p { width: 17%; } .c-r { width: 8%; } .c-s { width: 9%; } .c-a { width: 7%; }
-.c-j { width: 6%; } .c-m { width: 10%; } .c-t { width: 8%; } .c-e { width: 11%; } .c-st { width: 10%; } .c-b { width: 6%; } .c-x { width: 8%; }
+.c-n { width: 3%; } .c-p { width: 17%; } .c-r { width: 8%; } .c-s { width: 10%; } .c-a { width: 7%; }
+.c-j { width: 7%; } .c-t { width: 9%; } .c-e { width: 14%; } .c-st { width: 11%; } .c-b { width: 6%; } .c-x { width: 8%; }
 .pl { display: flex; align-items: center; gap: 6px; }
 .pl img, .pl .ph { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex: none; }
 .pl .ph { background: #dde4f1; display: grid; place-items: center; font-weight: 700; font-size: 8pt; }
@@ -71,8 +71,9 @@ export function buildPlayersReport(rows, meta = {}) {
   <div class="sum"><span>${rows.length} players</span><span>${sold} sold</span><span>${unsold} unsold</span><span>${available} available</span>${meta.filters ? `<span>Filter: ${esc(meta.filters)}</span>` : ''}</div>
   <div class="warn">Confidential: contains mobile numbers, emails and family details. For organisers only.</div>
   <table>
-    <thead><tr>
+        <thead><tr>
       <th class="c-n">#</th><th class="c-p">Player</th><th class="c-r">Role</th><th class="c-s">Bat / Bowl</th><th class="c-a">Age</th>
+      <th class="c-j">Jersey</th><th class="c-t">Mobile</th><th class="c-e">Email</th>
       <th class="c-st">Stats</th><th class="c-b">Base</th><th class="c-x">Status</th>
     </tr></thead>
     <tbody>${rows.map(row).join('')}</tbody>
