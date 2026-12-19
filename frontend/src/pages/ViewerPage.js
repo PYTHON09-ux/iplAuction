@@ -394,16 +394,13 @@ const CSS = `
 
 /* players slide: round photo with the name beside it */
 .pl-count{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted);margin-top:-6px}
-.slide.pl{align-self:stretch;max-height:none;min-height:0;gap:clamp(6px,1.2vh,14px)}
-.pl-grid{flex:1;min-height:0;width:100%;max-width:1500px;display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(var(--rows,4),minmax(0,1fr));gap:clamp(8px,1.6vh,18px) clamp(12px,2vw,28px)}
-.pl-row{container-type:size;display:flex;align-items:center;gap:clamp(10px,1.4vw,22px);min-width:0;padding:6px;border-radius:999px;background:linear-gradient(100deg,var(--bc-card),transparent);border:1px solid var(--bc-line);border-left:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 14%,transparent)}
-.pl-ph{flex:none;height:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--pn1),var(--pn2));border:3px solid var(--gold);color:#fff;font-family:var(--disp);font-weight:800;font-size:1.4rem}
-.pl-ph img{width:100%;height:100%;object-fit:cover;object-position:center 15%}
-.pl-info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
-.pl-info b{text-align:left;font-family:var(--disp);font-weight:800;line-height:1.12;font-size:clamp(1rem,30cqh,2.8rem);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
-.pl-price{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;padding-right:clamp(10px,1.4vw,22px)}
-.pl-price small{font-size:clamp(9px,13cqh,13px);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted);line-height:1}
-.pl-price span{font-family:var(--disp);font-weight:800;line-height:1.15;font-size:clamp(1rem,30cqh,2.4rem);padding:.02em .5em;border-radius:6px;background:var(--gold);color:#101828;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.4vh,14px);width:100%;max-width:1100px}
+.pl-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;border-radius:12px;background:var(--bc-card);border:1px solid var(--bc-line);border-top:3px solid var(--gold);min-width:0}
+.pl-ph{width:100%;height:clamp(64px,15vh,170px);border-radius:8px;background:linear-gradient(160deg,var(--pn1),var(--pn2));display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:var(--disp);font-weight:800;font-size:1.8rem}
+.pl-ph img{max-width:100%;max-height:100%;object-fit:contain}
+.pl-card b{width:100%;font-size:clamp(.82rem,1.3vh + .4rem,1.05rem);line-height:1.5;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-card small{font-size:11px;color:var(--bc-muted)}
+.pl-price{margin-top:2px;padding:2px 10px;border-radius:4px;background:var(--gold);color:#101828;font-family:var(--disp);font-weight:800;font-size:clamp(1rem,1.8vh + .3rem,1.35rem);line-height:1.3}
 
 .wait{display:flex;flex-direction:column;align-items:center;gap:10px}
 .wait b{font-family:var(--disp);font-weight:800;font-size:clamp(2rem,4vw,4rem);line-height:1.2}
@@ -515,8 +512,6 @@ const CSS = `
 .vp.fs .vp-num b{font-size:clamp(2rem,3.2vw,3.8rem)}
 .vp.fs .stg{border-color:var(--bc-line)}
 .vp.fs .h-line{font-size:clamp(13px,1.5vw,22px)}
-.vp.fs .pl-count{font-size:clamp(12px,1.2vw,18px)}
-.vp.fs .pl-grid{max-width:min(1800px,96vw)}
 .vp.fs .tile{width:clamp(130px,14vw,230px)}
 .vp.fs .tile b{font-size:clamp(12px,1.3vw,20px)}
 .vp.fs .tile small{font-size:clamp(11px,1vw,15px)}
@@ -570,8 +565,8 @@ const CSS = `
   .pn{clip-path:polygon(0 0,100% 0,100% 92.5%,0 98.5%)}
   .pn.col{padding:56px 18px 24px}
   .deck{padding:22px 14px 40px;min-height:440px}
-  .slide.pl{align-self:center}
-  .pl-grid{flex:none;height:clamp(340px,58vh,540px);gap:8px}
+  .pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pl-ph{height:clamp(70px,14vh,110px)}
   .stg-pill{font-size:10px;padding:6px 11px}
   .vp-dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:4500;gap:8px;padding:8px 12px calc(8px + var(--sab));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line2)}
   .vp-dock button{position:relative;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-size:13px;font-weight:700;cursor:pointer;min-height:46px;-webkit-tap-highlight-color:transparent}
@@ -751,21 +746,17 @@ function AnnounceBanner({ seconds, onDone }) {
 /* full slide with the players still to come, shown a page at a time:
    a round photo with the player's name beside it */
 function PlayersSlide({ list, from, total }) {
-  const mobile = useIsMobile();
-  const cols = mobile ? 1 : 2;
-  const rows = Math.max(1, Math.ceil(list.length / cols));
   return (
-    <div className="slide pl">
+    <div className="slide">
       <div className="h-line rv" style={{ '--d': '.05s' }}>Players in the auction</div>
       <div className="pl-count rv" style={{ '--d': '.1s' }}>{from + 1} to {from + list.length} of {total}</div>
-      <div className="pl-grid" style={{ '--cols': cols, '--rows': rows }}>
+      <div className="pl-grid">
         {list.map((p, i) => (
-          <div className="pl-row rv" key={p._id} style={{ '--d': `${0.12 + i * 0.06}s` }}>
+          <div className="pl-card rv" key={p._id} style={{ '--d': `${0.12 + i * 0.06}s` }}>
             <div className="pl-ph">{p.imageUrl ? <img src={p.imageUrl} alt="" /> : initials(p.name)}</div>
-            <div className="pl-info"><b className={dv(p.name).trim()}>{p.name}</b></div>
-            {p.basePrice != null && (
-              <div className="pl-price"><small>Base price</small><span>{formatCurrency(p.basePrice)}</span></div>
-            )}
+            <b className={dv(p.name).trim()}>{p.name}</b>
+            <small>{p.role}</small>
+            <span className="pl-price">{formatCurrency(p.basePrice)}</span>
           </div>
         ))}
       </div>
@@ -850,7 +841,7 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
   if (fullscreen) slides.push({ t: 'id', ms: 11000 });
   if (pre) {
     const avail = players.filter(p => p.status === 'Available');
-    const per = mobile ? 5 : fullscreen ? 10 : 6;          // more players fit when the header is gone
+    const per = mobile ? 4 : 8;          // more players fit when the header is gone
     const shown = avail.slice(0, per * 5);                 // at most five pages
     for (let i = 0; i < shown.length; i += per) slides.push({ t: 'players', from: i, list: shown.slice(i, i + per), total: avail.length, ms: 9500 });
   }
