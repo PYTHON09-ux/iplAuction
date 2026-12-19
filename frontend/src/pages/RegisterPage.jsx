@@ -4,109 +4,125 @@ import RegFieldInput, { FIELD_CSS } from '../components/RegFieldInput';
 import { shrink } from '../utils/shrinkImage';
 import UpdateDetails from '../components/UpdateDetails';
 
-const STYLES = `
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@500;600;700;800&display=swap');
+export const STYLES = `
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@500;600;700&display=swap');
 .rg,.rg *{box-sizing:border-box}
-.rg{--disp:'Barlow Condensed','Noto Sans Devanagari','Nirmala UI',sans-serif;--body:'Inter','Noto Sans Devanagari','Nirmala UI',system-ui,sans-serif;
-  --bg:#060d24;--surface:#0d1a40;--surface2:#142456;--line:rgba(255,255,255,.12);--text:#eaf0fb;--muted:#9fb0d6;--bad:#f87171;--ok:#34d399;--orange:#f58220;--orange2:#ff9a3d;
-  min-height:100vh;min-height:100dvh;background:radial-gradient(120% 70% at 50% 0%,#1b3a9a,#060d24 68%);color:var(--text);font-family:var(--body);font-size:15px;-webkit-font-smoothing:antialiased;padding:22px 14px 40px}
-@media (prefers-color-scheme:light){.rg{--bg:#eef2f9;--surface:#fff;--surface2:#f1f5fc;--line:rgba(11,27,77,.14);--text:#0b1b4d;--muted:#4d5f8a;--bad:#c81e3a;--ok:#0f9d6a;background:linear-gradient(180deg,#dfe8f8,#eef2f9 60%)}}
-.rg-wrap{max-width:540px;margin:0 auto}
+.rg{--font:'Inter','Noto Sans Devanagari','Nirmala UI',system-ui,sans-serif;
+  --bg:#f3f5f8;--surface:#fff;--surface2:#f8fafc;--line:#dbe1e9;--text:#0f1b2d;--muted:#5b6b7f;
+  --accent:#1e3a5f;--accent-h:#16304f;--on-accent:#fff;--gold:#b08a3c;
+  --bad:#b42318;--bad-bg:#fdecea;--ok:#067647;--ok-bg:#e6f4ec;--hero:#14243b;
+  --shadow:0 1px 2px rgba(15,27,45,.06),0 8px 24px rgba(15,27,45,.06);
+  --rf-focus:var(--accent);
+  min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+@media (prefers-color-scheme:dark){.rg{--bg:#0c1118;--surface:#141b25;--surface2:#1a2330;--line:#263243;--text:#e6ebf2;--muted:#94a3b8;
+  --accent:#8fb3e3;--accent-h:#a9c4ec;--on-accent:#0b1320;--gold:#d2ad5f;--bad:#f28b82;--bad-bg:rgba(242,139,130,.12);--ok:#5fd29b;--ok-bg:rgba(95,210,155,.12);--hero:#0a121d;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35)}}
 
-/* header */
-.rg-head{text-align:center;padding:4px 0 18px}
-.rg-head img{max-width:min(240px,66%);max-height:88px;object-fit:contain;display:block;margin:0 auto 10px}
-.rg-head h1{margin:0;font-family:var(--disp);font-style:italic;font-weight:800;font-size:clamp(2rem,9vw,2.9rem);line-height:1.15;overflow-wrap:anywhere}
-.rg-head p{margin:6px 0 0;color:var(--muted);line-height:1.5}
-.rg-chip{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:5px 12px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:.76rem;font-weight:600;color:var(--muted)}
+/* header band */
+.rg-hero{background:var(--hero);color:#fff;padding:30px 16px 72px;text-align:center;border-bottom:3px solid var(--gold)}
+.rg-hero img{max-width:min(200px,60%);max-height:72px;object-fit:contain;display:block;margin:0 auto 12px}
+.rg-eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.65)}
+.rg-hero h1{margin:6px 0 0;font-size:clamp(1.5rem,6vw,2rem);font-weight:700;line-height:1.25;letter-spacing:-.01em;overflow-wrap:anywhere}
+.rg-hero p{margin:6px auto 0;max-width:420px;color:rgba(255,255,255,.72);font-size:.92rem}
+.rg-wrap{max-width:540px;margin:-48px auto 0;padding:0 14px 40px;position:relative}
 
-/* switch between new registration and update */
-.rg-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:14px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
-.rg-seg button{min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:.86rem;cursor:pointer;transition:background .15s,color .15s}
-.rg-seg button[aria-selected="true"]{background:linear-gradient(120deg,var(--orange),var(--orange2));color:#1a0f00}
-.rg-seg button:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+/* mode switch */
+.rg-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.rg-seg button{min-height:42px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-weight:600;font-size:.86rem;cursor:pointer;transition:background .15s,color .15s}
+.rg-seg button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.rg-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-/* live player card */
-.rg-pc{position:relative;display:flex;align-items:center;gap:16px;padding:16px 18px 16px 16px;margin-bottom:14px;border-radius:22px;border:1px solid var(--line);overflow:hidden;
-  background:linear-gradient(135deg,var(--surface2),var(--surface));box-shadow:0 16px 44px rgba(0,0,0,.28)}
-.rg-pc::after{content:"";position:absolute;inset:0 0 auto auto;width:6px;height:100%;background:linear-gradient(var(--orange),var(--orange2))}
-.rg-pic{position:relative;flex:none;width:104px;height:104px;border-radius:50%;border:3px dashed var(--line);background:var(--bg);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;color:var(--muted);font-size:.72rem;font-weight:600;text-align:center;padding:8px;line-height:1.25;transition:border-color .15s,transform .15s}
-.rg-pic svg{width:26px;height:26px;opacity:.85}
-.rg-pic:hover,.rg-pic:focus-visible{border-color:var(--orange);outline:none}
-.rg-pic:active{transform:scale(.97)}
-.rg-pic.has{border-style:solid;border-color:var(--orange);padding:0}
+/* player card */
+.rg-pc{position:relative;display:flex;align-items:center;gap:16px;padding:16px 16px 16px 20px;margin-bottom:14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+.rg-pc::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--accent)}
+.rg-pic{flex:none;width:92px;height:92px;border-radius:50%;border:2px dashed var(--line);background:var(--surface2);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;color:var(--muted);font-size:.7rem;font-weight:600;text-align:center;padding:8px;line-height:1.25;transition:border-color .15s}
+.rg-pic svg{width:24px;height:24px}
+.rg-pic:hover,.rg-pic:focus-visible{border-color:var(--accent);outline:none}
+.rg-pic.has{border-style:solid;border-color:var(--accent);padding:0}
 .rg-pic.bad{border-color:var(--bad)}
 .rg-pic img{width:100%;height:100%;object-fit:cover}
-.rg-spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--orange);animation:rgspin .8s linear infinite}
+.rg-spin{width:20px;height:20px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);animation:rgspin .8s linear infinite}
 @keyframes rgspin{to{transform:rotate(360deg)}}
-.rg-pc-info{min-width:0;flex:1;padding-right:8px}
-.rg-pc-name{font-family:var(--disp);font-style:italic;font-weight:800;font-size:1.7rem;line-height:1.2;overflow-wrap:anywhere}
-.rg-pc-name.empty{color:var(--muted);font-weight:700}
+.rg-pc-info{min-width:0;flex:1}
+.rg-pc-name{font-size:1.25rem;font-weight:700;line-height:1.3;letter-spacing:-.01em;overflow-wrap:anywhere}
+.rg-pc-name.empty{color:var(--muted);font-weight:500}
 .rg-pc-meta{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
-.rg-pc-meta span{padding:3px 10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);font-size:.76rem;font-weight:600;color:var(--text)}
-.rg-pc-meta span.hint{color:var(--muted);font-weight:500}
-.rg-pc-meta span.no{color:var(--orange);border-color:var(--orange)}
+.rg-pc-meta span{padding:2px 10px;border-radius:6px;background:var(--surface2);border:1px solid var(--line);font-size:.75rem;font-weight:600}
+.rg-pc-meta span.hint{color:var(--muted);font-weight:500;background:none;border:0;padding-left:0}
+.rg-pc-meta span.no{color:var(--accent);border-color:var(--accent)}
 .rg-pcbtns{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
-.rg-pick{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;min-height:40px}
-.rg-pick:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+.rg-pick{padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:.82rem;font-weight:600;cursor:pointer;min-height:40px}
+.rg-pick:hover{border-color:var(--accent)}
+.rg-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rg-pick.ghost{background:transparent;color:var(--muted)}
-.rg-photoerr{margin-top:8px;color:var(--bad);font-size:.8rem;line-height:1.4}
+.rg-pick.solid{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.rg-pick.solid:hover{background:var(--accent-h)}
+.rg-photoerr{margin-top:8px;color:var(--bad);font-size:.8rem}
 
 /* form card */
-.rg-card{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:20px 18px 0;box-shadow:0 16px 44px rgba(0,0,0,.28)}
-.rg-note{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px;padding:10px 12px;border-radius:12px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.3);font-size:.82rem;line-height:1.4}
-.rg-note button{background:none;border:0;padding:6px 4px;min-height:36px;color:var(--text);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
-.rg-err{margin:0 0 14px;padding:11px 13px;border-radius:12px;background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.35);color:var(--bad);font-size:.9rem;line-height:1.45;font-weight:600}
+.rg-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 18px 0;box-shadow:var(--shadow)}
+.rg-sec{margin:0 0 14px;font-size:.95rem;font-weight:700}
+.rg-note{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px;padding:10px 12px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);font-size:.82rem}
+.rg-note button{background:none;border:0;padding:6px 4px;min-height:36px;color:var(--accent);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.rg-err{margin:0 0 14px;padding:11px 13px;border-radius:10px;background:var(--bad-bg);border:1px solid var(--bad);color:var(--bad);font-size:.88rem;font-weight:600}
 .rg-fw{scroll-margin-top:16px}
-.rg-fw.bad :is(input,select,textarea){border-color:var(--bad)!important;box-shadow:0 0 0 3px rgba(248,113,113,.18)}
-.rg-ferr{margin:-6px 0 12px;color:var(--bad);font-size:.8rem;line-height:1.4;font-weight:600}
+.rg-fw.bad :is(input,select,textarea){border-color:var(--bad)!important;box-shadow:0 0 0 3px var(--bad-bg)}
+.rg-ferr{margin:-6px 0 12px;color:var(--bad);font-size:.8rem;font-weight:600}
 
-/* sticky submit bar */
-.rg-bar{position:sticky;bottom:0;z-index:5;margin:8px -18px 0;padding:12px 18px calc(14px + env(safe-area-inset-bottom));
-  background:var(--surface);border-top:1px solid var(--line);border-radius:0 0 22px 22px;box-shadow:0 -10px 24px rgba(0,0,0,.18)}
-.rg-prog{height:5px;border-radius:99px;background:var(--surface2);overflow:hidden;margin:0 0 6px}
-.rg-prog>div{height:100%;background:linear-gradient(90deg,var(--orange),var(--orange2));border-radius:99px;transition:width .25s}
-.rg-progtxt{font-size:.76rem;color:var(--muted);margin-bottom:10px;display:flex;justify-content:space-between;gap:8px}
-.rg-go{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:15px;border-radius:14px;border:0;background:linear-gradient(120deg,var(--orange),var(--orange2));color:#1a0f00;font-family:var(--body);font-weight:800;font-size:1.05rem;cursor:pointer;min-height:52px}
-.rg-go:disabled{opacity:.65;cursor:progress}
-.rg-go:focus-visible{outline:3px solid var(--text);outline-offset:2px}
-.rg-go .rg-spin{border-color:rgba(26,15,0,.25);border-top-color:#1a0f00;width:18px;height:18px;border-width:2.5px}
-.rg-foot{margin:16px 0 0;text-align:center;color:var(--muted);font-size:.78rem;line-height:1.5}
+/* submit bar */
+.rg-bar{position:sticky;bottom:0;z-index:5;margin:8px -18px 0;padding:12px 18px calc(14px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line);border-radius:0 0 14px 14px}
+.rg-prog{height:4px;border-radius:99px;background:var(--line);overflow:hidden;margin:0 0 6px}
+.rg-prog>div{height:100%;background:var(--accent);border-radius:99px;transition:width .25s}
+.rg-progtxt{font-size:.75rem;color:var(--muted);margin-bottom:10px;display:flex;justify-content:space-between;gap:8px}
+.rg-go{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:14px;border-radius:10px;border:0;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:700;font-size:1rem;cursor:pointer;min-height:50px}
+.rg-go:hover{background:var(--accent-h)}
+.rg-go:disabled{opacity:.6;cursor:progress}
+.rg-go:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.rg-go .rg-spin{border-color:rgba(128,128,128,.35);border-top-color:var(--on-accent);width:18px;height:18px}
+.rg-foot{margin:16px 0 0;text-align:center;color:var(--muted);font-size:.78rem}
 
-/* states */
-.rg-done{background:var(--surface);border:1px solid var(--line);border-radius:22px;text-align:center;padding:30px 18px;box-shadow:0 16px 44px rgba(0,0,0,.28)}
-.rg-tick{width:72px;height:72px;margin:0 auto;border-radius:50%;background:var(--ok);color:#06251a;display:flex;align-items:center;justify-content:center;font-size:2.2rem;font-weight:800;animation:rgpop .35s ease-out}
-@keyframes rgpop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
-.rg-done h2{margin:14px 0 6px;font-family:var(--disp);font-style:italic;font-size:2.1rem;line-height:1.2;outline:none}
-.rg-done p{margin:0 auto 16px;max-width:360px;color:var(--muted);line-height:1.55}
-.rg-minicard{display:flex;align-items:center;gap:12px;text-align:left;margin:0 auto 18px;max-width:360px;padding:12px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
-.rg-minicard .av{flex:none;width:54px;height:54px;border-radius:50%;overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid var(--orange)}
+/* status screens (done, closed, error) */
+.rg-state{background:var(--surface);border:1px solid var(--line);border-radius:14px;text-align:center;padding:32px 22px;box-shadow:var(--shadow)}
+.rg-ic{width:56px;height:56px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.rg-ic svg{width:28px;height:28px}
+.rg-ic.ok{background:var(--ok-bg);color:var(--ok)}
+.rg-ic.mute{background:var(--surface2);color:var(--muted);border:1px solid var(--line)}
+.rg-ic.bad{background:var(--bad-bg);color:var(--bad)}
+.rg-state h2{margin:0 0 8px;font-size:1.35rem;font-weight:700;letter-spacing:-.01em;outline:none}
+.rg-state p{margin:0 auto 12px;max-width:380px;color:var(--muted);font-size:.92rem}
+.rg-state p.small{font-size:.82rem}
+.rg-minicard{display:flex;align-items:center;gap:12px;text-align:left;margin:18px auto;max-width:380px;padding:12px;border-radius:12px;background:var(--surface2);border:1px solid var(--line)}
+.rg-minicard .av{flex:none;width:48px;height:48px;border-radius:50%;overflow:hidden;background:var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.9rem}
 .rg-minicard .av img{width:100%;height:100%;object-fit:cover}
-.rg-minicard b{display:block;font-family:var(--disp);font-style:italic;font-size:1.3rem;line-height:1.2;overflow-wrap:anywhere}
+.rg-minicard b{display:block;font-size:1rem;overflow-wrap:anywhere}
 .rg-minicard span{color:var(--muted);font-size:.8rem}
-.rg-closed{background:var(--surface);border:1px solid var(--line);border-radius:22px;text-align:center;padding:34px 18px}
-.rg-closed .ic{font-size:2rem}
-.rg-closed h2{margin:8px 0;font-family:var(--disp);font-style:italic;font-size:1.9rem;line-height:1.25}
-.rg-closed p{color:var(--muted);line-height:1.55;margin:0 0 14px}
+.rg-pill{margin-left:auto;flex:none;padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:700;background:var(--ok-bg);color:var(--ok)}
+.rg-pill.wait{background:var(--surface);color:var(--muted);border:1px solid var(--line)}
+.rg-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}
 .rg-skel{display:flex;flex-direction:column;gap:12px}
-.rg-skel i{display:block;border-radius:16px;background:linear-gradient(90deg,var(--surface),var(--surface2),var(--surface));background-size:200% 100%;animation:rgsh 1.2s linear infinite}
+.rg-skel i{display:block;border-radius:14px;background:linear-gradient(90deg,var(--surface),var(--surface2),var(--surface));background-size:200% 100%;animation:rgsh 1.2s linear infinite}
 @keyframes rgsh{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.rg *{animation:none!important;transition:none!important}}
-@media (max-width:380px){.rg-pc{flex-direction:column;text-align:center}.rg-pc-meta{justify-content:center}.rg-pcbtns{justify-content:center}}
+@media (max-width:380px){.rg-pc{flex-direction:column;text-align:center}.rg-pc-meta,.rg-pcbtns{justify-content:center}}
 ${FIELD_CSS}
-.rg input,.rg select,.rg textarea{font-size:16px}
+.rg .rf-chip[aria-checked="true"]{color:var(--on-accent)}
+.rg .rf-f input,.rg .rf-f select,.rg .rf-f textarea{font-size:16px;border-radius:10px;border-width:1px}
+.rg .rf-f>label,.rg .rf-f>.rf-lbl{font-size:.82rem}
 `;
 
 const draftKey = (t) => `rg_draft_${t}`;
 const readDraft = (t) => { try { return JSON.parse(localStorage.getItem(draftKey(t)) || 'null'); } catch { return null; } };
-const writeDraft = (t, v) => { try { if (v) localStorage.setItem(draftKey(t), JSON.stringify(v)); else localStorage.removeItem(draftKey(t)); } catch { /* private mode: no draft */ } };
+const writeDraft = (t, v) => { try { if (v) localStorage.setItem(draftKey(t), JSON.stringify(v)); else localStorage.removeItem(draftKey(t)); } catch { /* private mode */ } };
 const initials = (n = '') => n.split(' ').map(w => w[0]).filter(Boolean).join('').slice(0, 2).toUpperCase();
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const CameraIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13" r="3.5" />
-  </svg>
+const PATHS = {
+  camera: <><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13" r="3.5" /></>,
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+  link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+};
+export const Icon = ({ name }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[name]}</svg>
 );
 
 export default function RegisterPage({ token }) {
@@ -145,7 +161,6 @@ export default function RegisterPage({ token }) {
     }).catch(e => setLoadErr(e.message || 'Could not load the form'));
   }, [token, attempt]);
 
-  // keep what has been typed, so a refresh, a call or a dropped connection never loses it
   useEffect(() => {
     if (!info || done) return;
     const id = setTimeout(() => {
@@ -168,7 +183,7 @@ export default function RegisterPage({ token }) {
 
   const pick = async (e) => {
     const f = e.target.files?.[0];
-    e.target.value = '';                                   // lets the same photo be chosen again
+    e.target.value = '';
     if (!f) return;
     if (!/^image\//.test(f.type)) { setErrors(x => ({ ...x, [photoField?.key || 'photo']: 'Please choose a photo (JPG or PNG)' })); return; }
     setPhotoBusy(true);
@@ -209,7 +224,7 @@ export default function RegisterPage({ token }) {
     setErrors(found);
     const keys = Object.keys(found);
     if (keys.length) {
-      setBanner(keys.length === 1 ? 'One detail needs your attention' : `${keys.length} details need your attention`);
+      setBanner(keys.length === 1 ? 'Please review the highlighted field before submitting.' : `Please review the ${keys.length} highlighted fields before submitting.`);
       const first = info.fields.find(f => found[f.key]);
       goTo(first?.key || keys[0]);
       return;
@@ -230,7 +245,7 @@ export default function RegisterPage({ token }) {
       writeDraft(token, null);
       setDone({ status: r.status, name: String(vals.name || '').trim(), role: vals.role || '', preview });
     } catch (e2) {
-      setBanner(e2.status === undefined ? 'No internet connection. Your details are saved on this phone, please try again.' : e2.message);
+      setBanner(e2.status === undefined ? 'We could not reach the server. Your details are saved on this device. Please check your connection and try again.' : e2.message);
       setTimeout(() => bannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
     } finally { setBusy(false); }
   };
@@ -242,44 +257,51 @@ export default function RegisterPage({ token }) {
   const required = (info?.fields || []).filter(f => f.required);
   const filled = required.filter(f => (f.type === 'photo' ? !!photo : String(vals[f.key] ?? '').trim())).length;
   const pct = required.length ? Math.round((filled / required.length) * 100) : 0;
+  const updating = !!info && mode === 'update' && info.updateEnabled;
+  const closed = !!info && !info.enabled && !info.updateEnabled;
 
   let body;
   if (loadErr) {
     body = (
-      <div className="rg-closed" role="alert">
-        <div className="ic" aria-hidden="true">🔗</div>
-        <h2>We could not open this form</h2>
-        <p>{loadErr}. Check your internet connection, or ask the organiser for the current link.</p>
-        <button className="rg-pick" onClick={() => setAttempt(a => a + 1)}>Try again</button>
+      <div className="rg-state" role="alert">
+        <div className="rg-ic bad"><Icon name="link" /></div>
+        <h2>This page could not be opened</h2>
+        <p>{loadErr}. Please check your internet connection and try again. If the problem continues, ask the organiser for the current link.</p>
+        <div className="rg-actions"><button className="rg-pick solid" onClick={() => setAttempt(a => a + 1)}>Try again</button></div>
       </div>
     );
   } else if (!info) {
-    body = <div className="rg-skel" aria-busy="true" aria-label="Loading"><i style={{ height: 132 }} /><i style={{ height: 340 }} /></div>;
-  } else if (!info.enabled && !info.updateEnabled) {
+    body = <div className="rg-skel" aria-busy="true" aria-label="Loading"><i style={{ height: 124 }} /><i style={{ height: 340 }} /></div>;
+  } else if (closed) {
     body = (
-      <div className="rg-closed">
-        <div className="ic" aria-hidden="true">⏸</div>
+      <div className="rg-state">
+        <div className="rg-ic mute"><Icon name="lock" /></div>
         <h2>Registration is closed</h2>
-        <p>The organiser is not taking new registrations right now. Please contact them if you think this is a mistake.</p>
+        <p>Player registration for this auction is not open at the moment, and new submissions are not being accepted.</p>
+        <p className="small">If you have already submitted your details, no further action is needed. For any questions, please contact the organiser who shared this link.</p>
       </div>
     );
-  } else if (mode === 'update' && info.updateEnabled) {
+  } else if (updating) {
     body = <UpdateDetails token={token} />;
   } else if (done) {
+    const approved = done.status === 'Approved';
+    const first = done.name.split(' ')[0];
     body = (
-      <div className="rg-done" role="status">
-        <div className="rg-tick" aria-hidden="true">✓</div>
-        <h2 ref={doneRef} tabIndex={-1}>{done.status === 'Approved' ? 'You are in!' : 'You are registered'}</h2>
-        <p>{done.status === 'Approved'
-          ? 'You are now in the player list for the auction. Good luck!'
-          : 'The organiser will check your details and add you to the auction. You do not need to do anything else.'}</p>
+      <div className="rg-state" role="status">
+        <div className="rg-ic ok"><Icon name="check" /></div>
+        <h2 ref={doneRef} tabIndex={-1}>{approved ? 'Registration confirmed' : 'Registration received'}</h2>
+        <p>{approved
+          ? `Thank you${first ? `, ${first}` : ''}. You have been added to the player list for this auction.`
+          : `Thank you${first ? `, ${first}` : ''}. Your details have been submitted and are awaiting review by the organiser. You will be added to the player list once they are approved.`}</p>
         {done.name && (
           <div className="rg-minicard">
             <div className="av">{done.preview ? <img src={done.preview} alt="" /> : initials(done.name)}</div>
             <div style={{ minWidth: 0 }}><b>{done.name}</b>{done.role && <span>{done.role}</span>}</div>
+            <span className={`rg-pill${approved ? '' : ' wait'}`}>{approved ? 'Confirmed' : 'Under review'}</span>
           </div>
         )}
-        <button className="rg-pick" onClick={again}>Register another player</button>
+        <p className="small">{approved ? 'No further action is needed.' : 'No further action is needed from you at this stage.'}</p>
+        <div className="rg-actions"><button className="rg-pick" onClick={again}>Register another player</button></div>
       </div>
     );
   } else {
@@ -296,21 +318,21 @@ export default function RegisterPage({ token }) {
                 onClick={() => fileRef.current?.click()} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), fileRef.current?.click())}>
                 {photoBusy ? <div className="rg-spin" aria-label="Preparing photo" />
                   : preview ? <img src={preview} alt="Your photo" />
-                  : <><CameraIcon />Add {photoField.label.toLowerCase()}</>}
+                  : <><Icon name="camera" />Add {photoField.label.toLowerCase()}</>}
               </div>
               <input ref={fileRef} type="file" accept="image/*" onChange={pick} hidden />
             </div>
           )}
           <div className="rg-pc-info">
-            <div className={`rg-pc-name${name ? '' : ' empty'}`}>{name || 'Your name'}</div>
+            <div className={`rg-pc-name${name ? '' : ' empty'}`}>{name || 'Player name'}</div>
             <div className="rg-pc-meta">
-              {meta.length ? meta.map(m => <span key={m}>{m}</span>) : <span className="hint">Your player card fills in as you type</span>}
+              {meta.length ? meta.map(m => <span key={m}>{m}</span>) : <span className="hint">Your player card updates as you fill in the form</span>}
               {vals.jerseyNumber ? <span className="no">#{vals.jerseyNumber}</span> : null}
             </div>
             {photoField && (
               <div className="rg-pcbtns">
                 <button type="button" className="rg-pick" onClick={() => fileRef.current?.click()} disabled={photoBusy}>
-                  {preview ? `Change ${photoField.label.toLowerCase()}` : `Add ${photoField.label.toLowerCase()}`}{photoField.required && !preview ? ' *' : ''}
+                  {preview ? `Change ${photoField.label.toLowerCase()}` : `Upload ${photoField.label.toLowerCase()}`}{photoField.required && !preview ? ' *' : ''}
                 </button>
                 {preview && <button type="button" className="rg-pick ghost" onClick={removePhoto}>Remove</button>}
               </div>
@@ -320,9 +342,10 @@ export default function RegisterPage({ token }) {
         </div>
 
         <form className="rg-card" onSubmit={submit} noValidate>
+          <h2 className="rg-sec">Player details</h2>
           {restored && (
             <div className="rg-note">
-              <span>We restored the details you had started typing.</span>
+              <span>We restored the details you had started entering.</span>
               <button type="button" onClick={reset}>Start over</button>
             </div>
           )}
@@ -336,40 +359,42 @@ export default function RegisterPage({ token }) {
           <div className="rg-bar">
             {required.length > 0 && (
               <>
-                <div className="rg-prog" role="progressbar" aria-label="Required details added" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
-                <div className="rg-progtxt"><span>{filled} of {required.length} required details added</span><span>{pct}%</span></div>
+                <div className="rg-prog" role="progressbar" aria-label="Required details completed" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
+                <div className="rg-progtxt"><span>{filled} of {required.length} required details completed</span><span>{pct}%</span></div>
               </>
             )}
             <button className="rg-go" disabled={busy || photoBusy}>
-              {busy ? <><span className="rg-spin" aria-hidden="true" /> Sending…</> : 'Register'}
+              {busy ? <><span className="rg-spin" aria-hidden="true" /> Submitting…</> : 'Submit registration'}
             </button>
           </div>
         </form>
-        <p className="rg-foot">Fields marked * are required. Having trouble? Ask the organiser who shared this link.</p>
+        <p className="rg-foot">Fields marked * are required. Your contact details are visible only to the organisers.</p>
       </>
     );
   }
 
+  const eyebrow = updating ? 'Player profile update' : 'Player registration';
+  const sub = closed || loadErr ? '' : updating
+    ? 'Find your name in the player list and complete your profile.'
+    : `${info?.event?.season ? `Season ${info.event.season} · ` : ''}Register to be included in the player auction.`;
+
   return (
     <div className="rg">
       <style>{STYLES}</style>
+      <header className="rg-hero">
+        {info?.event?.logo && <img src={info.event.logo} alt="" />}
+        <div className="rg-eyebrow">{eyebrow}</div>
+        <h1>{info?.event?.name || 'Player registration'}</h1>
+        {sub && <p>{sub}</p>}
+      </header>
       <div className="rg-wrap">
-        <div className="rg-head">
-          {info?.event?.logo && <img src={info.event.logo} alt="" />}
-          <h1>{info?.event?.name || 'Player registration'}</h1>
-          <p>{info?.event?.season ? `Season ${info.event.season}. ` : ''}Register to play in the auction</p>
-          {info && info.enabled && !done && mode === 'new' && <span className="rg-chip">⏱ Takes about a minute</span>}
-        </div>
-
-        {/* shown only when both new registrations and updates are switched on */}
         {info?.enabled && info?.updateEnabled && !done && (
-          <div className="rg-seg" role="tablist" aria-label="Registration type">
+          <div className="rg-seg" role="tablist" aria-label="Choose an option">
             {[['new', 'New registration'], ['update', 'Already in the list?']].map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)}>{l}</button>
             ))}
           </div>
         )}
-
         {body}
       </div>
     </div>
