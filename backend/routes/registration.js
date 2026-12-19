@@ -423,7 +423,9 @@ router.get('/admin/:eventId/export', auth, async (req, res) => {
     const label = (k, d) => fields.find(f => f.key === k)?.label || d;
     const regJson = (r) => ({
       mobile: r.mobile, email: r.email || '',
-      answers: (r.answers || []).map(a => ({ label: a.label, value: a.value })),
+      age: r.age, jerseyNumber: r.jerseyNumber, battingStyle: r.battingStyle,
+      bowlingStyle: r.bowlingStyle, nationality: r.nationality,
+      answers: (r.answers || []).map(a => ({ key: a.key, label: a.label, value: a.value })),
       status: r.status, registeredAt: r.createdAt,
     });
     const byPlayer = new Map(regs.filter(r => r.player).map(r => [String(r.player), r]));
@@ -450,8 +452,10 @@ router.get('/admin/:eventId/export', auth, async (req, res) => {
       event: { name: event.name, season: event.season, logo: event.logo, description: event.description },
       generatedAt: new Date(),
       labels: { mobile: label('mobile', 'Mobile number'), email: label('email', 'Email') },
+      fields: fields.filter(f => f.enabled && f.type !== 'photo').map(f => ({ key: f.key, label: f.label, builtin: f.builtin })),
       players: [...rows, ...pending],
     });
+    
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

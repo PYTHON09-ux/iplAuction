@@ -69,9 +69,9 @@ export function buildPlayersReport(rows, meta = {}) {
   <h1>${esc(meta.title || 'Players')}</h1>
   <div class="sub">${esc(meta.subtitle || '')}${meta.subtitle ? ' · ' : ''}Generated ${esc(new Date().toLocaleString())}</div>
   <div class="sum"><span>${rows.length} players</span><span>${sold} sold</span><span>${unsold} unsold</span><span>${available} available</span>${meta.filters ? `<span>Filter: ${esc(meta.filters)}</span>` : ''}</div>
-  <div class="warn">Confidential: contains mobile numbers, emails and family details. For organisers only.</div>
+  <div class="warn">Confidential: contains mobile numbers and emails. For organisers only.</div>
   <table>
-        <thead><tr>
+    <thead><tr>
       <th class="c-n">#</th><th class="c-p">Player</th><th class="c-r">Role</th><th class="c-s">Bat / Bowl</th><th class="c-a">Age</th>
       <th class="c-j">Jersey</th><th class="c-t">Mobile</th><th class="c-e">Email</th>
       <th class="c-st">Stats</th><th class="c-b">Base</th><th class="c-x">Status</th>
