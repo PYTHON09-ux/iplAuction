@@ -13,6 +13,9 @@ const playerSchema = new mongoose.Schema({
   nationality: { type: String, default: 'Indian' },
   age: { type: Number, default: 22 },
   jerseyNumber: { type: Number, default: null },
+
+  answers: [{ key: String, label: String, value: String, _id: false }],
+  
   stats: {
     matches: { type: Number, default: 0 },
     runs: { type: Number, default: 0 },
