@@ -16,8 +16,6 @@ function RegCard({ r, defaultBase, canMessage, onApprove, onReject, onDelete, on
   const kind = r.status === 'Approved' ? 'approved' : 'registered';
   const lastEmail = [...(r.notifications || [])].reverse().find(n => n.channel === 'email');
 
-  const [formFields, setFormFields] = useState([]);
-
   const fetchStats = async () => {
     setBusy(true);
     const s = await onStats(r);
@@ -84,6 +82,7 @@ export default function RegistrationManager({ onCustomize }) {
   const { activeEvent, showToast, refreshStats } = useApp();
   const [link, setLink] = useState(null);
   const [regs, setRegs] = useState([]);
+  const [formFields, setFormFields] = useState([]);   // the registration form's fields (moved here from RegCard)
   const [tab, setTab] = useState('Pending');
   const [msgOpen, setMsgOpen] = useState(false);
   const [withPending, setWithPending] = useState(false);
@@ -95,7 +94,7 @@ export default function RegistrationManager({ onCustomize }) {
   const url = link ? `${window.location.origin}/viewer/${link.token}` : '';
 
   const load = async () => {
-    if (!eventId) { setLink(null); setRegs([]); return; }
+    if (!eventId) { setLink(null); setRegs([]); setFormFields([]); return; }
     try {
       const [l, list, form] = await Promise.all([api.getRegLink(eventId), api.getRegistrations(eventId), api.getRegForm(eventId)]);
       setLink(l); setRegs(list);
@@ -132,7 +131,8 @@ export default function RegistrationManager({ onCustomize }) {
   const reject = async (r) => { try { await api.rejectRegistration(r._id); await load(); } catch (e) { showToast(e.message, 'error'); } };
   const remove = async (r) => { try { await api.deleteRegistration(r._id); await load(); } catch (e) { showToast(e.message, 'error'); } };
   const notifyOne = async (r, kind) => {
-    try { await api.notifyRegistration(r._id, kind); showToast(`Email sent to ${r.name}`); }
+    // api.notifyRegistration(id, channel, kind): this panel only sends email
+    try { await api.notifyRegistration(r._id, 'email', kind); showToast(`Email sent to ${r.name}`); }
     catch (e) { showToast(e.message, 'error'); }
     load();
   };
@@ -233,7 +233,7 @@ export default function RegistrationManager({ onCustomize }) {
             )}
           </div>
 
-          // new section for the update link and which fields can be filled in by players already in the list
+          {/* the update link: which fields players already in the list can fill in */}
           <div style={{ border: '1px solid var(--border)', borderRadius: 10, marginBottom: 12, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}>
               <input type="checkbox" checked={!!link.updateEnabled} onChange={e => update({ updateEnabled: e.target.checked })} />
@@ -258,7 +258,6 @@ export default function RegistrationManager({ onCustomize }) {
               </>
             )}
           </div>
-
 
           <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
             {['Pending', 'Approved', 'Rejected'].map(t => (
