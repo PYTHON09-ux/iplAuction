@@ -1,11 +1,74 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const AuctionSession = require('../models/AuctionSession');
+const AuctionEvent = require('../models/AuctionEvent');
+const AuctionRequestLog = require('../models/AuctionRequestLog');
 const Player = require('../models/Player');
 const Team = require('../models/Team');
 const auth = require('../middleware/auth');
+const calc = require('../utils/auctionBidCalculator');
 
-// GET current active auction session (public)
+AuctionRequestLog.init().catch(() => {});   // make sure the unique index exists
+
+/* ───────────────────────── helpers ───────────────────────── */
+
+class AuctionError extends Error {
+  constructor(status, message, code, details) { super(message); this.status = status; this.code = code; this.details = details; }
+}
+
+function sendError(res, err, fallback = 500) {
+  if (err instanceof AuctionError) {
+    return res.status(err.status).json({ error: err.message, code: err.code, ...(err.details ? { details: err.details } : {}) });
+  }
+  if (err?.name === 'CastError' || err?.name === 'ValidationError') return res.status(400).json({ error: err.message });
+  return res.status(fallback).json({ error: err.message });
+}
+
+const assertId = (v, name) => {
+  if (!mongoose.isValidObjectId(v)) throw new AuctionError(400, `${name} is missing or invalid`, 'INVALID_ID');
+};
+
+/** Runs `work(session)` in a transaction. Transient conflicts are retried by the driver,
+ *  so `work` must re-read everything it needs and keep no state outside itself. */
+async function runTx(work) {
+  const s = await mongoose.startSession();
+  try {
+    let out;
+    await s.withTransaction(async () => { out = await work(s); },
+      { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } });
+    return out;
+  } finally { await s.endSession(); }
+}
+
+/** Idempotency: the same requestId on the same route can only be processed once. */
+async function claimRequest(requestId, route, s) {
+  if (requestId === undefined || requestId === null || requestId === '') return;
+  if (typeof requestId !== 'string' || requestId.length > 100) {
+    throw new AuctionError(400, 'requestId must be a string of up to 100 characters', 'INVALID_REQUEST_ID');
+  }
+  try { await AuctionRequestLog.create([{ key: `${route}:${requestId}` }], { session: s }); }
+  catch (e) {
+    if (e?.code === 11000) throw new AuctionError(409, 'This request was already processed', 'DUPLICATE_REQUEST');
+    throw e;
+  }
+}
+
+const loadEvent = (session, team, s) => {
+  const id = session.auctionEvent?._id || session.auctionEvent || team?.auctionEvent;
+  return id ? AuctionEvent.findById(id).select('defaultBasePrice minBidIncrement').session(s).lean() : null;
+};
+
+/** Base prices of every other eligible player. The player on the block is excluded because
+ *  winning them is exactly what the bid is for. Same pool rule the team portal uses. */
+async function loadPool(auctionEvent, excludePlayerId, s) {
+  const rows = await Player.find({ auctionEvent: auctionEvent ?? null, status: 'Available', _id: { $ne: excludePlayerId } })
+    .select('basePrice').session(s).lean();
+  return rows.map(p => p.basePrice || 0);
+}
+
+/* ───────────────────────── read-only routes (unchanged) ───────────────────────── */
+
 router.get('/current', async (req, res) => {
   try {
     const { auctionEvent } = req.query;
@@ -17,7 +80,6 @@ router.get('/current', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// GET history (public)
 router.get('/history', async (req, res) => {
   try {
     const { auctionEvent } = req.query;
@@ -30,7 +92,6 @@ router.get('/history', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// GET stats (public)
 router.get('/stats', async (req, res) => {
   try {
     const { auctionEvent } = req.query;
@@ -48,7 +109,8 @@ router.get('/stats', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// POST start auction (admin only)
+/* ───────────────────────── start (unchanged) ───────────────────────── */
+
 router.post('/start', auth, async (req, res) => {
   try {
     const { playerId, auctionEvent } = req.body;
@@ -66,210 +128,334 @@ router.post('/start', auth, async (req, res) => {
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
-// POST place bid (admin only)
+/* ───────────────────────── bid ─────────────────────────
+ * Body: { sessionId, teamId, amount, expectedCurrentBid?, requestId? }
+ * (defaultBasePrice in the body is ignored now: the reserve comes from real player prices) */
 router.post('/bid', auth, async (req, res) => {
   try {
-    const { sessionId, teamId, amount, defaultBasePrice } = req.body;
+    const { sessionId, teamId, amount, expectedCurrentBid, requestId } = req.body;
+    assertId(sessionId, 'sessionId'); assertId(teamId, 'teamId');
 
-    const session = await AuctionSession.findById(sessionId).populate('auctionEvent');
-    if (!session || session.status !== 'Active')
-      return res.status(400).json({ error: 'No active auction session' });
+    const id = await runTx(async (s) => {
+      await claimRequest(requestId, 'bid', s);
 
-    const team = await Team.findById(teamId);
-    if (!team) return res.status(404).json({ error: 'Team not found' });
+      const session = await AuctionSession.findById(sessionId).session(s);
+      if (!session || session.status !== 'Active') throw new AuctionError(400, 'No active auction session', 'NO_ACTIVE_SESSION');
 
-    if (amount <= session.currentBid)
-      return res.status(400).json({ error: `Bid must be higher than ₹${session.currentBid.toLocaleString()}` });
+      const team = await Team.findById(teamId).session(s);
+      if (!team) throw new AuctionError(404, 'Team not found', 'TEAM_NOT_FOUND');
+      if (session.auctionEvent && team.auctionEvent && String(session.auctionEvent) !== String(team.auctionEvent)) {
+        throw new AuctionError(400, 'This team is not part of the running auction', 'WRONG_EVENT');
+      }
 
-    // Reserved-budget guard:
-    // After winning this player, team still needs to fill (remainingSlots - 1) more slots.
-    // Each of those slots requires at least defaultBasePrice, so that amount must stay reserved.
-    const currentSlots   = team.maxPlayers - team.players.length;
-    if (currentSlots <= 0) return res.status(400).json({ error: `${team.name} already has a full squad` });
-    const slotsAfter     = currentSlots - 1;
-    const basePrice      = session.auctionEvent?.defaultBasePrice ?? defaultBasePrice ?? 0;
-    const reservedBudget = slotsAfter * basePrice;
-    const effectiveMax   = team.remainingBudget - reservedBudget;
+      const [event, poolPrices] = await Promise.all([loadEvent(session, team, s), loadPool(team.auctionEvent, session.player, s)]);
+      const v = calc.validateBid({ amount, expectedCurrentBid, team, event, session, poolPrices });
+      if (!v.ok) throw new AuctionError(v.status, v.message, v.code, v.details);
 
-    if (amount > effectiveMax) {
-      return res.status(400).json({
-        error: `Max bid is ₹${effectiveMax.toLocaleString()}. Must reserve ₹${reservedBudget.toLocaleString()} for ${slotsAfter} remaining slot(s).`
-      });
-    }
+      // Compare-and-set: only succeeds if nobody has bid / undone since we read the session.
+      const updated = await AuctionSession.findOneAndUpdate(
+        { _id: session._id, status: 'Active', currentBid: session.currentBid,
+          currentBidTeam: session.currentBidTeam ?? null, bids: { $size: session.bids.length } },
+        { $push: { bids: { team: team._id, teamName: team.name, amount: v.amount } },
+          $set: { currentBid: v.amount, currentBidTeam: team._id, currentBidTeamName: team.name } },
+        { new: true, session: s });
+      if (!updated) throw new AuctionError(409, 'Another bid was placed first. Review the current price and bid again', 'STALE_BID');
+      return updated._id;
+    });
 
-    session.bids.push({ team: teamId, teamName: team.name, amount });
-    session.currentBid = amount;
-    session.currentBidTeam = teamId;
-    session.currentBidTeamName = team.name;
-    await session.save();
-
-    const populated = await session.populate(['player', 'currentBidTeam']);
-    res.json(populated);
-  } catch (err) { res.status(400).json({ error: err.message }); }
+    res.json(await AuctionSession.findById(id).populate(['player', 'currentBidTeam']));
+  } catch (err) { sendError(res, err, 400); }
 });
 
-// POST mark SOLD (admin only)
+/* ───────────────────────── sold ─────────────────────────
+ * Session, player, purse and roster change together or not at all. */
 router.post('/sold', auth, async (req, res) => {
   try {
-    const { sessionId } = req.body;
-    const session = await AuctionSession.findById(sessionId);
-    if (!session || session.status !== 'Active') return res.status(400).json({ error: 'No active session' });
-    if (!session.currentBidTeam) return res.status(400).json({ error: 'No bids placed. Mark as Unsold instead.' });
-    const [team, player] = await Promise.all([Team.findById(session.currentBidTeam), Player.findById(session.player)]);
-    team.players.push(player._id); team.remainingBudget -= session.currentBid; await team.save();
-    player.status = 'Sold'; player.soldPrice = session.currentBid; player.team = team._id; await player.save();
-    session.status = 'Sold'; session.endTime = new Date(); await session.save();
-    res.json({ session, player, team });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+    const { sessionId, requestId } = req.body;
+    assertId(sessionId, 'sessionId');
+
+    const out = await runTx(async (s) => {
+      await claimRequest(requestId, 'sold', s);
+
+      const session = await AuctionSession.findById(sessionId).session(s);
+      if (!session || session.status !== 'Active') throw new AuctionError(400, 'No active session', 'NO_ACTIVE_SESSION');
+      if (!session.currentBidTeam) throw new AuctionError(400, 'No bids placed. Mark as Unsold instead.', 'NO_BIDS');
+      const price = calc.toMoney(session.currentBid);
+      if (price === null) throw new AuctionError(500, 'The current bid is not a valid amount', 'BAD_PRICE');
+
+      // 1. close the session (only one request can win this)
+      const closed = await AuctionSession.findOneAndUpdate(
+        { _id: session._id, status: 'Active', currentBid: session.currentBid, currentBidTeam: session.currentBidTeam, bids: { $size: session.bids.length } },
+        { $set: { status: 'Sold', endTime: new Date() } }, { new: true, session: s });
+      if (!closed) throw new AuctionError(409, 'The auction changed while selling. Reload and try again', 'STALE_SESSION');
+
+      // 2. the player can only go from Available to Sold once
+      const player = await Player.findOneAndUpdate(
+        { _id: session.player, status: 'Available' },
+        { $set: { status: 'Sold', soldPrice: price, team: session.currentBidTeam } }, { new: true, session: s });
+      if (!player) throw new AuctionError(409, 'This player is no longer available', 'PLAYER_NOT_AVAILABLE');
+
+      // 3. the purse, the free slot and "not already in the roster" are checked in the same write
+      const team = await Team.findOneAndUpdate(
+        { _id: session.currentBidTeam, remainingBudget: { $gte: price - 0.005 }, players: { $ne: player._id },
+          $expr: { $lt: [{ $size: '$players' }, '$maxPlayers'] } },
+        { $inc: { remainingBudget: -price }, $addToSet: { players: player._id } }, { new: true, session: s });
+      if (!team) {
+        const t = await Team.findById(session.currentBidTeam).session(s);
+        if (!t) throw new AuctionError(404, 'Team not found', 'TEAM_NOT_FOUND');
+        if (t.players.some(p => String(p) === String(player._id))) throw new AuctionError(409, 'Player is already in this squad', 'DUPLICATE_ROSTER');
+        if (t.players.length >= t.maxPlayers) throw new AuctionError(409, `${t.name} already has a full squad`, 'SQUAD_FULL');
+        throw new AuctionError(409, `${t.name} does not have enough purse for this bid`, 'INSUFFICIENT_PURSE');
+      }
+
+      // 4. final guard: after this sale the team must still be able to reach its MINIMUM squad
+      const { min } = calc.squadRules(team);
+      const requiredMore = Math.max(0, min - team.players.length);        // only the MINIMUM squad must stay affordable
+      const pool = await loadPool(team.auctionEvent, player._id, s);
+      const reserve = calc.cheapestSum(pool, Math.min(requiredMore, pool.length));
+      if (team.remainingBudget < reserve - 0.005) {
+        throw new AuctionError(409, `${team.name} could not reach its minimum squad of ${min} after this sale. Undo the bid or lower the price`,
+          'SQUAD_NOT_COMPLETABLE', { remainingAfter: team.remainingBudget, minToComplete: reserve, minPlayers: min });
+      }
+      return { session: closed, player, team };
+    });
+
+    res.json(out);
+  } catch (err) { sendError(res, err, 500); }
 });
 
-// POST mark UNSOLD (admin only)
+/* ───────────────────────── unsold ───────────────────────── */
 router.post('/unsold', auth, async (req, res) => {
   try {
-    const { sessionId } = req.body;
-    const session = await AuctionSession.findById(sessionId);
-    if (!session || !['Active', 'Paused'].includes(session.status)) return res.status(400).json({ error: 'No active session' });
-    const player = await Player.findById(session.player);
-    player.status = 'Unsold'; await player.save();
-    session.status = 'Unsold'; session.endTime = new Date(); await session.save();
-    res.json({ session, player });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+    const { sessionId, requestId } = req.body;
+    assertId(sessionId, 'sessionId');
+
+    const out = await runTx(async (s) => {
+      await claimRequest(requestId, 'unsold', s);
+      const session = await AuctionSession.findOneAndUpdate(
+        { _id: sessionId, status: { $in: ['Active', 'Paused'] } },
+        { $set: { status: 'Unsold', endTime: new Date() } }, { new: true, session: s });
+      if (!session) throw new AuctionError(400, 'No active session', 'NO_ACTIVE_SESSION');
+      const player = await Player.findOneAndUpdate(
+        { _id: session.player, status: 'Available' }, { $set: { status: 'Unsold' } }, { new: true, session: s });
+      if (!player) throw new AuctionError(409, 'This player is no longer available', 'PLAYER_NOT_AVAILABLE');
+      return { session, player };
+    });
+    res.json(out);
+  } catch (err) { sendError(res, err, 500); }
 });
 
-// POST pause/resume (admin only)
+/* ───────────────────────── pause / resume ─────────────────────────
+ * Only toggles a live session. Before, a Sold or Unsold session could be flipped back to Active. */
 router.post('/pause', auth, async (req, res) => {
   try {
     const { sessionId } = req.body;
+    assertId(sessionId, 'sessionId');
     const session = await AuctionSession.findById(sessionId);
     if (!session) return res.status(404).json({ error: 'Session not found' });
-    session.status = session.status === 'Active' ? 'Paused' : 'Active';
-    await session.save();
-    res.json(session);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+    if (!['Active', 'Paused'].includes(session.status)) return res.status(400).json({ error: 'This auction is already closed' });
+    const next = session.status === 'Active' ? 'Paused' : 'Active';
+    const updated = await AuctionSession.findOneAndUpdate({ _id: sessionId, status: session.status }, { $set: { status: next } }, { new: true });
+    if (!updated) return res.status(409).json({ error: 'The auction changed. Try again', code: 'STALE_SESSION' });
+    res.json(updated);
+  } catch (err) { sendError(res, err, 500); }
 });
 
-// POST undo last bid (admin only)
+/* ───────────────────────── undo last bid ─────────────────────────
+ * Body: { sessionId, expectedBids?, requestId? }  (expectedBids = bid count the admin screen is looking at) */
 router.post('/undo-bid', auth, async (req, res) => {
   try {
-    const { sessionId } = req.body;
-    const session = await AuctionSession.findById(sessionId);
-    if (!session || session.status !== 'Active') return res.status(400).json({ error: 'No active session' });
-    if (session.bids.length === 0) return res.status(400).json({ error: 'No bids to undo' });
-    session.bids.pop();
-    if (session.bids.length > 0) {
-      const last = session.bids[session.bids.length - 1];
-      session.currentBid = last.amount; session.currentBidTeam = last.team; session.currentBidTeamName = last.teamName;
-    } else {
-      session.currentBid = session.basePrice; session.currentBidTeam = null; session.currentBidTeamName = null;
-    }
-    await session.save();
-    const populated = await session.populate(['player', 'currentBidTeam']);
-    res.json(populated);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+    const { sessionId, expectedBids, requestId } = req.body;
+    assertId(sessionId, 'sessionId');
+
+    const id = await runTx(async (s) => {
+      await claimRequest(requestId, 'undo-bid', s);
+      const session = await AuctionSession.findById(sessionId).session(s);
+      if (!session || session.status !== 'Active') throw new AuctionError(400, 'No active session', 'NO_ACTIVE_SESSION');
+      if (session.bids.length === 0) throw new AuctionError(400, 'No bids to undo', 'NO_BIDS');
+      if (expectedBids !== undefined && expectedBids !== null && Number(expectedBids) !== session.bids.length) {
+        throw new AuctionError(409, 'The bids changed. Review them and try again', 'STALE_BID', { bids: session.bids.length });
+      }
+      const prev = session.bids[session.bids.length - 2];
+      const updated = await AuctionSession.findOneAndUpdate(
+        { _id: session._id, status: 'Active', bids: { $size: session.bids.length }, currentBid: session.currentBid },
+        { $pop: { bids: 1 },
+          $set: prev
+            ? { currentBid: prev.amount, currentBidTeam: prev.team, currentBidTeamName: prev.teamName }
+            : { currentBid: session.basePrice, currentBidTeam: null, currentBidTeamName: null } },
+        { new: true, session: s });
+      if (!updated) throw new AuctionError(409, 'The bids changed. Review them and try again', 'STALE_BID');
+      return updated._id;
+    });
+    res.json(await AuctionSession.findById(id).populate(['player', 'currentBidTeam']));
+  } catch (err) { sendError(res, err, 500); }
 });
 
-// POST apply several bid / undo operations in ONE request (admin only)
-// The admin screen applies bids locally first and sends them here in the background:
-// one read of the session, one read of the teams, one write.
+/* ───────────────────────── bid-batch ─────────────────────────
+ * Body: { sessionId, ops, expectedBids?, requestId? }. Same partial behaviour as before:
+ * operations before the first failing one are kept. Every bid goes through the same calculator. */
 router.post('/bid-batch', auth, async (req, res) => {
   try {
-    const { sessionId, ops } = req.body;
+    const { sessionId, ops, expectedBids, requestId } = req.body;
+    assertId(sessionId, 'sessionId');
     if (!Array.isArray(ops) || ops.length === 0) return res.status(400).json({ error: 'No operations to apply' });
+    if (ops.length > 200) return res.status(400).json({ error: 'Too many operations in one request (max 200)' });
+    for (const o of ops) if (o?.type === 'bid') assertId(o.teamId, 'teamId');
 
-    const session = await AuctionSession.findById(sessionId).populate('auctionEvent', 'defaultBasePrice');
-    if (!session || session.status !== 'Active') return res.status(400).json({ error: 'No active auction session' });
+    const out = await runTx(async (s) => {
+      await claimRequest(requestId, 'bid-batch', s);
 
-    const teamIds = [...new Set(ops.filter(o => o.type === 'bid').map(o => String(o.teamId)))];
-    const teams = await Team.find({ _id: { $in: teamIds } }).select('name maxPlayers players remainingBudget');
-    const byId = new Map(teams.map(t => [String(t._id), t]));
-    const basePrice = session.auctionEvent?.defaultBasePrice ?? 0;
-
-    let applied = 0;
-    let failure = null;
-
-    for (const op of ops) {
-      if (op.type === 'undo') {
-        if (session.bids.length === 0) { failure = 'No bids to undo'; break; }
-        session.bids.pop();
-        const last = session.bids[session.bids.length - 1];
-        if (last) {
-          session.currentBid = last.amount; session.currentBidTeam = last.team; session.currentBidTeamName = last.teamName;
-        } else {
-          session.currentBid = session.basePrice; session.currentBidTeam = null; session.currentBidTeamName = null;
-        }
-      } else {
-        const amount = Number(op.amount);
-        const team = byId.get(String(op.teamId));
-        if (!team) { failure = 'Team not found'; break; }
-        if (!(amount > session.currentBid)) { failure = `Bid must be higher than ₹${session.currentBid.toLocaleString()}`; break; }
-        if (team.maxPlayers - team.players.length <= 0) { failure = `${team.name} already has a full squad`; break; }
-        const slotsAfter = team.maxPlayers - team.players.length - 1;
-        const reservedBudget = slotsAfter * basePrice;
-        const effectiveMax = team.remainingBudget - reservedBudget;
-        if (amount > effectiveMax) {
-          failure = `Max bid is ₹${effectiveMax.toLocaleString()}. Must reserve ₹${reservedBudget.toLocaleString()} for ${slotsAfter} remaining slot(s).`;
-          break;
-        }
-        session.bids.push({ team: team._id, teamName: team.name, amount });
-        session.currentBid = amount; session.currentBidTeam = team._id; session.currentBidTeamName = team.name;
+      const session = await AuctionSession.findById(sessionId).session(s);
+      if (!session || session.status !== 'Active') throw new AuctionError(400, 'No active auction session', 'NO_ACTIVE_SESSION');
+      if (expectedBids !== undefined && expectedBids !== null && Number(expectedBids) !== session.bids.length) {
+        throw new AuctionError(409, 'The bids changed. Review them and try again', 'STALE_BID', { bids: session.bids.length });
       }
-      applied++;
-    }
 
-    if (applied) await session.save();   // operations before a failure are kept
-    if (failure) return res.status(400).json({ error: failure, applied });
-    res.json({ ok: true, applied, currentBid: session.currentBid, bids: session.bids.length });
-  } catch (err) { res.status(400).json({ error: err.message }); }
+      const teamIds = [...new Set(ops.filter(o => o.type === 'bid').map(o => String(o.teamId)))];
+      const teams = await Team.find({ _id: { $in: teamIds } }).select('name minPlayers maxPlayers players remainingBudget auctionEvent').session(s);
+      const byId = new Map(teams.map(t => [String(t._id), t]));
+      const event = await loadEvent(session, teams[0], s);
+      const pools = new Map();
+
+      // working copy of the session; nothing is written until the loop ends
+      const live = {
+        status: 'Active', basePrice: session.basePrice, currentBid: session.currentBid,
+        currentBidTeam: session.currentBidTeam ?? null, currentBidTeamName: session.currentBidTeamName ?? null,
+        bids: session.bids.map(b => b.toObject()),
+      };
+
+      let applied = 0, failure = null;
+      for (const op of ops) {
+        if (op?.type === 'undo') {
+          if (live.bids.length === 0) { failure = { status: 400, message: 'No bids to undo', code: 'NO_BIDS' }; break; }
+          live.bids.pop();
+          const last = live.bids[live.bids.length - 1];
+          if (last) Object.assign(live, { currentBid: last.amount, currentBidTeam: last.team, currentBidTeamName: last.teamName });
+          else Object.assign(live, { currentBid: live.basePrice, currentBidTeam: null, currentBidTeamName: null });
+        } else {
+          const team = byId.get(String(op?.teamId));
+          if (!team) { failure = { status: 404, message: 'Team not found', code: 'TEAM_NOT_FOUND' }; break; }
+          const key = String(team.auctionEvent ?? '');
+          if (!pools.has(key)) pools.set(key, await loadPool(team.auctionEvent, session.player, s));
+          const v = calc.validateBid({ amount: op.amount, team, event, session: live, poolPrices: pools.get(key) });
+          if (!v.ok) { failure = { status: v.status, message: v.message, code: v.code, details: v.details }; break; }
+          live.bids.push({ team: team._id, teamName: team.name, amount: v.amount });
+          Object.assign(live, { currentBid: v.amount, currentBidTeam: team._id, currentBidTeamName: team.name });
+        }
+        applied++;
+      }
+
+      if (applied) {
+        const done = await AuctionSession.findOneAndUpdate(
+          { _id: session._id, status: 'Active', currentBid: session.currentBid, currentBidTeam: session.currentBidTeam ?? null, bids: { $size: session.bids.length } },
+          { $set: { bids: live.bids, currentBid: live.currentBid, currentBidTeam: live.currentBidTeam, currentBidTeamName: live.currentBidTeamName } },
+          { new: true, session: s });
+        if (!done) throw new AuctionError(409, 'The auction changed while applying the bids. Review them and try again', 'STALE_BID');
+      }
+      return { applied, failure, currentBid: live.currentBid, bids: live.bids.length };
+    });
+
+    if (out.failure) {
+      const f = out.failure;
+      return res.status(f.status).json({ error: f.message, code: f.code, ...(f.details ? { details: f.details } : {}), applied: out.applied });
+    }
+    res.json({ ok: true, applied: out.applied, currentBid: out.currentBid, bids: out.bids });
+  } catch (err) { sendError(res, err, 400); }
 });
 
-// POST reset one player (admin only)
-// Takes a sold player out of the team roster, gives the sale price back to the
-// team's purse, clears the sale and makes the player Available again.
+/* ───────────────────────── reset one player ─────────────────────────
+ * Refunds only when the player really is in that team's roster, so a repeated reset can never pay twice. */
 router.post('/reset-player', auth, async (req, res) => {
   try {
-    const { playerId } = req.body;
-    const player = await Player.findById(playerId);
-    if (!player) return res.status(404).json({ error: 'Player not found' });
+    const { playerId, requestId } = req.body;
+    assertId(playerId, 'playerId');
 
-    let refunded = 0;
-    let refundedTeam = null;
+    const out = await runTx(async (s) => {
+      await claimRequest(requestId, 'reset-player', s);
 
-    if (player.team) {
-      let amount = Number(player.soldPrice) || 0;
-      if (!amount) {
-        const lastSale = await AuctionSession.findOne({ player: player._id, status: 'Sold' }).sort('-createdAt');
-        amount = Number(lastSale?.currentBid) || 0;
+      const p0 = await Player.findById(playerId).session(s);
+      if (!p0) throw new AuctionError(404, 'Player not found', 'PLAYER_NOT_FOUND');
+      if (await AuctionSession.exists({ player: p0._id, status: { $in: ['Active', 'Paused'] } }).session(s)) {
+        throw new AuctionError(409, 'This player is on the block right now. Mark the auction Sold or Unsold first', 'PLAYER_ON_BLOCK');
       }
-      const team = await Team.findById(player.team);
-      if (team) {
-        team.players = team.players.filter(id => String(id) !== String(player._id));
-        team.remainingBudget = Math.min(team.budget, (team.remainingBudget || 0) + amount);
-        await team.save();
-        refunded = amount;
-        refundedTeam = { _id: team._id, name: team.name, shortName: team.shortName, remainingBudget: team.remainingBudget };
+
+      let refunded = 0, refundedTeam = null, warning = null;
+      if (p0.team) {
+        let amount = Number(p0.soldPrice) || 0;
+        if (!amount) {
+          const lastSale = await AuctionSession.findOne({ player: p0._id, status: 'Sold' }).sort('-createdAt').session(s);
+          amount = Number(lastSale?.currentBid) || 0;
+        }
+        if (!Number.isFinite(amount) || amount < 0) throw new AuctionError(500, 'Sale price is invalid', 'BAD_PRICE');
+
+        const t0 = await Team.findById(p0.team).session(s);
+        if (t0 && t0.players.some(id => String(id) === String(p0._id))) {
+          const restored = calc.r2(Math.min(t0.budget, (t0.remainingBudget || 0) + amount));
+          const team = await Team.findOneAndUpdate(
+            { _id: t0._id, players: p0._id, remainingBudget: t0.remainingBudget },
+            { $set: { remainingBudget: restored }, $pull: { players: p0._id } }, { new: true, session: s });
+          if (!team) throw new AuctionError(409, 'The team changed while resetting. Try again', 'STALE_TEAM');
+          refunded = calc.r2(restored - (t0.remainingBudget || 0));
+          refundedTeam = { _id: team._id, name: team.name, shortName: team.shortName, remainingBudget: team.remainingBudget };
+        } else {
+          warning = 'Player was not in the team roster, so nothing was refunded';
+        }
       }
-    }
 
-    // safety net: the player must not stay in any roster
-    await Team.updateMany({ players: player._id }, { $pull: { players: player._id } });
-
-    // the sale (or unsold result) no longer counts, so it leaves the history
-    await AuctionSession.deleteMany({ player: player._id });
-
-    player.status = 'Available';
-    player.soldPrice = null;
-    player.team = null;
-    await player.save();
-
-    res.json({
-      ...player.toObject(),
-      refunded,
-      refundedTeam,
-      message: refunded && refundedTeam
-        ? `${player.name} reset. ${refundedTeam.name} got ₹${refunded.toLocaleString()} back`
-        : `${player.name} reset`,
+      await Team.updateMany({ players: p0._id }, { $pull: { players: p0._id } }, { session: s });   // safety net
+      await AuctionSession.deleteMany({ player: p0._id }, { session: s });
+      const player = await Player.findOneAndUpdate({ _id: p0._id },
+        { $set: { status: 'Available', soldPrice: null, team: null } }, { new: true, session: s });
+      return { player, refunded, refundedTeam, warning };
     });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+
+    const { player, refunded, refundedTeam, warning } = out;
+    res.json({
+      ...player.toObject(), refunded, refundedTeam, ...(warning ? { warning } : {}),
+      message: refunded && refundedTeam ? `${player.name} reset. ${refundedTeam.name} got ₹${refunded.toLocaleString()} back` : `${player.name} reset`,
+    });
+  } catch (err) { sendError(res, err, 500); }
+});
+
+/* ───────────────────────── bid-power (admin screen) ─────────────────────────
+ * Each team's real highest bid for the player on the block, from the SAME calculator /bid enforces.
+ * Purses and the player pool do not change while one player is on the block, so the screen can fetch
+ * this once per player and still bid instantly. Query: ?auctionEvent=<id>&sessionId=<id> (both optional). */
+router.get('/bid-power', auth, async (req, res) => {
+  try {
+    const { auctionEvent, sessionId } = req.query;
+    if (auctionEvent) assertId(auctionEvent, 'auctionEvent');
+    let session = null;
+    if (sessionId) {
+      assertId(sessionId, 'sessionId');
+      session = await AuctionSession.findById(sessionId).lean();
+    } else {
+      const f = { status: { $in: ['Active', 'Paused'] } };
+      if (auctionEvent) f.auctionEvent = auctionEvent;
+      session = await AuctionSession.findOne(f).sort('-createdAt').lean();
+    }
+    const eventId = auctionEvent || session?.auctionEvent || null;
+    const teams = await Team.find(eventId ? { auctionEvent: eventId } : {})
+      .select('minPlayers maxPlayers players remainingBudget auctionEvent').lean();
+    const event = await loadEvent(session || {}, teams[0], null);
+
+    const pools = new Map();
+    const out = [];
+    for (const t of teams) {
+      const key = String(t.auctionEvent ?? '');
+      if (!pools.has(key)) pools.set(key, await loadPool(t.auctionEvent, session?.player ?? null, null));
+      const pw = calc.computeBidPower({
+        remaining: t.remainingBudget, minPlayers: t.minPlayers, maxPlayers: t.maxPlayers,
+        have: t.players.length, poolPrices: pools.get(key),
+      });
+      out.push({
+        teamId: t._id, have: t.players.length, min: pw.min, max: pw.max, needed: pw.needed,
+        requiredMore: pw.requiredMore, requiredAfter: pw.requiredAfter, reserve: pw.reserve,
+        maxBid: pw.maxBid, notEnoughPlayers: pw.notEnoughPlayers,
+      });
+    }
+    res.json({ sessionId: session?._id || null, minBidIncrement: calc.effectiveIncrement(event), teams: out });
+  } catch (err) { sendError(res, err, 500); }
 });
 
 module.exports = router;

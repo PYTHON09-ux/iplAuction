@@ -8,6 +8,7 @@ const AuctionSession = require('../models/AuctionSession');
 const TeamAccess = require('../models/TeamAccess');
 const auth = require('../middleware/auth');
 const rateLimit = require('../utils/rateLimit');
+const calc = require('../utils/auctionBidCalculator');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0 O 1 I, easy to read out loud
 const SESSION_MS = 24 * 60 * 60 * 1000;
@@ -64,7 +65,9 @@ router.post('/logout', teamAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-/* ───────── team: everything the team screen needs ───────── */
+/* ───────── team: everything the team screen needs ─────────
+ * Uses the same calculator as /bid, so what the team sees is exactly what the server will accept.
+ * Purse is held back only for the players still needed to reach minPlayers; maxPlayers is the cap. */
 router.get('/me', teamAuth, async (req, res) => {
   try {
     const team = await Team.findById(req.access.team).populate('players', 'name role imageUrl soldPrice');
@@ -79,31 +82,38 @@ router.get('/me', teamAuth, async (req, res) => {
         .populate('player', 'name role imageUrl basePrice stats battingStyle bowlingStyle age'),
     ]);
 
-    const base = event?.defaultBasePrice || 0;                  // same rule the auction uses when it checks a bid
     const have = team.players.length;
-    const needed = Math.max(0, team.maxPlayers - have);
-    const reserve = needed > 0 ? (needed - 1) * base : 0;
-    const maxBid = needed > 0 ? Math.max(0, team.remainingBudget - reserve) : 0;
+    const liveId = session?.player?._id ? String(session.player._id) : null;
+    const allPrices = available.map(p => p.basePrice || 0);
+    // the player on the block is the one being bid on, so he is not part of the "others" a team must still afford
+    const otherPrices = available.filter(p => String(p._id) !== liveId).map(p => p.basePrice || 0);
 
-    const prices = available.map(p => p.basePrice || 0).sort((a, b) => a - b);
-    const cheapest = prices.slice(0, needed);
-    const minToComplete = cheapest.reduce((s, v) => s + v, 0);
+    const pw = calc.computeBidPower({
+      remaining: team.remainingBudget, minPlayers: team.minPlayers, maxPlayers: team.maxPlayers, have, poolPrices: otherPrices,
+    });
+    const { needed, requiredMore, maxBid } = pw;
+    const { minToComplete, spareAfterMinimum } = calc.computeCompletion({
+      remaining: team.remainingBudget, needed: requiredMore, allPoolPrices: allPrices,
+    });
+
+    const sorted = [...allPrices].sort((a, b) => a - b);
     const spent = team.budget - team.remainingBudget;
-
     const squad = team.players.map(p => p.toObject()).sort((a, b) => (b.soldPrice || 0) - (a.soldPrice || 0));
 
     let live = null;
     if (session?.player) {
       const youLead = !!session.currentBidTeam && String(session.currentBidTeam) === String(team._id);
+      const nextBid = calc.computeNextBid({ session, event });
       live = {
         status: session.status,
         player: session.player,
         currentBid: session.currentBid,
         basePrice: session.basePrice,
+        nextBid,
         bids: session.bids.length,
         leadingTeam: session.currentBidTeamName || null,
         youLead,
-        canBid: session.status === 'Active' && !youLead && needed > 0 && maxBid > session.currentBid,
+        canBid: session.status === 'Active' && !youLead && needed > 0 && maxBid >= nextBid,
       };
     }
 
@@ -111,18 +121,23 @@ router.get('/me', teamAuth, async (req, res) => {
       team: { _id: team._id, name: team.name, shortName: team.shortName, color: team.color, logo: team.logo },
       event: event ? { name: event.name, logo: event.logo, season: event.season } : null,
       purse: { budget: team.budget, remaining: team.remainingBudget, spent },
-      squad: { max: team.maxPlayers, have, needed, players: squad },
+      squad: {
+        max: team.maxPlayers, min: pw.min, have,
+        needed,                       // free places up to the cap (0 = squad full)
+        requiredMore,                 // players still needed to reach the minimum squad
+        players: squad,
+      },
       bidPower: {
         maxBid,
-        reserve,
-        reservedSlots: Math.max(0, needed - 1),
-        baseForReserve: base,
-        minToComplete,                                   // cheapest way to fill the empty slots from available players
-        spareAfterMinimum: team.remainingBudget - minToComplete,
+        reserve: pw.reserve,
+        reservedSlots: pw.reservedCount,      // minimum-squad places kept affordable after this player
+        baseForReserve: pw.reservedCount ? Math.round(pw.reserve / pw.reservedCount) : 0,   // average of those reserved prices
+        minToComplete,                        // cheapest way to reach the minimum squad from available players
+        spareAfterMinimum,
         availableCount: available.length,
-        notEnoughPlayers: available.length < needed,
-        cheapestBase: prices[0] ?? 0,
-        averageBase: prices.length ? Math.round(prices.reduce((s, v) => s + v, 0) / prices.length) : 0,
+        notEnoughPlayers: available.length < requiredMore,
+        cheapestBase: sorted[0] ?? 0,
+        averageBase: sorted.length ? Math.round(sorted.reduce((s, v) => s + v, 0) / sorted.length) : 0,
       },
       live,
       upcoming: available.map(p => ({ ...p.toObject(), affordable: needed > 0 && (p.basePrice || 0) <= maxBid })),
