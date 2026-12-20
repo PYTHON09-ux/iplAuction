@@ -323,6 +323,7 @@ const CSS = `
 .vp-badge.sold{background:var(--ok);color:#052b1b}
 .vp-badge.unsold{background:var(--bad);color:#fff}
 .vp-cap{display:none}
+.vp-m-sub{display:none}
 .vp-info{display:flex;flex-direction:column;gap:14px;padding:22px 24px;overflow-y:auto;min-height:0;border-radius:var(--r);border:1px solid var(--line);background:var(--surface)}
 .vp-info::-webkit-scrollbar{width:4px}.vp-info::-webkit-scrollbar-thumb{background:var(--line2);border-radius:2px}
 .vp-role{display:inline-block;align-self:flex-start;padding:4px 12px;border-radius:4px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border:1px solid currentColor}
@@ -594,6 +595,7 @@ const CSS = `
   .vp-photo img{max-height:78%}
   .vp-info{overflow:visible;padding:16px;gap:12px}
   .vp-info .vp-id{display:none}
+  .vp-info .vp-m-sub{display:block}
   .vp-bid{padding:14px 16px}
   .vp-bid-amt{font-size:clamp(3rem,16vw,4.6rem)}
   .vp-bidder b{font-size:1.7rem}
