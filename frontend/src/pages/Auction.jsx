@@ -194,9 +194,14 @@ export default function Auction() {
   };
 
   /* ── per-team numbers, used by both the tiles and the bid itself ── */
-  const nextBase = currentAuction?.currentBid ?? 0;
   const customAmt = customMode ? Number(customBid) || 0 : 0;
-  const bidAmount = customAmt || nextBase + increments[stepIdx];
+
+  // FIX: the first bid is the base price itself (the server allows this).
+  // Only after someone has bid does the selected step get added on top of the current bid.
+  const stepAmount = (cur) =>
+    cur?.currentBidTeam ? r2(cur.currentBid + increments[stepIdx]) : (cur?.currentBid ?? 0);
+
+  const bidAmount = customAmt || stepAmount(currentAuction);
   const leadId = currentAuction?.currentBidTeam?._id;
   const isPaused = currentAuction?.status === 'Paused';
   const hasBid = !!currentAuction?.currentBidTeam;
@@ -222,7 +227,7 @@ export default function Auction() {
     const cur = sessionRef.current;
     if (!cur || !team) return false;
     if (cur.status === 'Paused') { showToast('Auction is paused', 'error'); return false; }
-    const amount = customAmt || cur.currentBid + increments[stepIdx];
+    const amount = customAmt || stepAmount(cur);
     const { maxBid, reserve, requiredAfter, slots, ready } = teamInfo(team);
     if (slots <= 0) { showToast(`${team.name} already has a full squad`, 'error'); return false; }
     if (team._id === cur.currentBidTeam?._id) { showToast(`${team.shortName} already holds the highest bid`, 'error'); return false; }
@@ -491,7 +496,15 @@ export default function Auction() {
                 <div className="a-card">
                   <div className="a-section-label">
                     <span>{isPaused ? 'Paused. Resume to bid' : 'Tap a team to bid'}</span>
-                    {!isPaused && <span style={{ color: 'var(--accent2)' }}>{customAmt ? formatCurrency(customAmt) : `+${formatCurrency(increments[stepIdx])}`}</span>}
+                    {!isPaused && (
+                      <span style={{ color: 'var(--accent2)' }}>
+                        {customAmt
+                          ? formatCurrency(customAmt)
+                          : hasBid
+                            ? `+${formatCurrency(increments[stepIdx])}`
+                            : `Base ${formatCurrency(currentAuction.currentBid)}`}
+                      </span>
+                    )}
                   </div>
                   <div className="a-teams">
                     {teams.map((t, idx) => {
