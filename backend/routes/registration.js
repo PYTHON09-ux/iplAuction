@@ -12,11 +12,10 @@ const { lookupStats } = require('../services/cricheroes');
 const email = require('../services/email');
 const { cloudinary } = require('../middleware/cloudinary');
 const { fuzzyFind } = require('../utils/fuzzy');
-const { mergeFields, publicFields, ROLES: ROLE_LIST, BATTING: BATTING_LIST, DEFAULT_FIELDS } = require('../utils/regForm');
+const { mergeFields, publicFields, BATTING: BATTING_LIST } = require('../utils/regForm');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROLES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
-const BATTING = ['Right-Hand', 'Left-Hand'];
 
 const genToken = (len = 8) => Array.from({ length: len }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
 async function uniqueToken() {
@@ -186,7 +185,6 @@ router.post('/public/:token', rateLimit(12, 60 * 60 * 1000), uploadPhoto, async 
     const dup = await PlayerRegistration.findOne({ auctionEvent: event._id, mobile: values.mobile, status: { $ne: 'Rejected' } });
     if (dup) return res.status(409).json({ error: 'This mobile number is already registered' });
 
-
     const reg = new PlayerRegistration({
       auctionEvent: event._id,
       name: values.name,
@@ -296,10 +294,7 @@ router.put('/public/:token/player/:id', updLimit, uploadPhoto, async (req, res) 
     const { error, values, answers } = readSubmission(editable, req.body, photoOpen ? file : null);
     if (error) return drop(), res.status(400).json({ error });
 
-    if (values.jerseyNumber !== undefined) {
-      const clash = await Player.exists({ auctionEvent: ctx.event._id, jerseyNumber: values.jerseyNumber, _id: { $ne: player._id } });
-      if (clash) return drop(), res.status(400).json({ error: `Jersey number ${values.jerseyNumber} is already taken. Please choose another` });
-    }
+    // jersey numbers may be shared: players choose any number they like, including 0
     UPDATABLE_BUILTIN.forEach(k => { if (values[k] !== undefined) player[k] = values[k]; });
     for (const a of answers) {
       const i = player.answers.findIndex(x => x.key === a.key);
@@ -407,7 +402,7 @@ router.post('/admin/:eventId/form/reset', auth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-/* everything known about the players of an auction, for the PDF report */
+/* everything known about the players of an auction, for the PDF reports */
 router.get('/admin/:eventId/export', auth, async (req, res) => {
   try {
     const { eventId } = req.params;
@@ -455,7 +450,6 @@ router.get('/admin/:eventId/export', auth, async (req, res) => {
       fields: fields.filter(f => f.enabled && f.type !== 'photo').map(f => ({ key: f.key, label: f.label, builtin: f.builtin })),
       players: [...rows, ...pending],
     });
-    
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
