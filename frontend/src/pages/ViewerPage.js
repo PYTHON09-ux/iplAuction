@@ -392,6 +392,12 @@ const CSS = `
 .sp-card .mono{width:clamp(110px,16vh,190px);height:clamp(110px,16vh,190px);border-radius:16px;font-size:clamp(3rem,7vh,5.5rem)}
 .sp-nm{font-family:var(--disp);font-weight:800;line-height:1.12;font-size:clamp(2.2rem,5vw,5.2rem);overflow-wrap:anywhere;padding-block:.04em}
 
+/* dedicated team slide: team colour on the logo card, owner strip */
+.sp-card.tm{border-top:8px solid var(--tc,var(--gold))}
+.tm-owner{display:inline-flex;align-items:baseline;gap:12px;padding:8px 22px;border-radius:6px;background:var(--gold);color:#101828;max-width:100%}
+.tm-owner span{font-size:clamp(11px,1.15vw,15px);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.tm-owner b{font-family:var(--disp);font-weight:800;font-size:clamp(1.4rem,2.8vw,3rem);line-height:1.2;overflow-wrap:anywhere}
+
 /* players slide: round photo with the name beside it */
 .pl-count{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted);margin-top:-6px}
 .pl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.4vh,14px);width:100%;max-width:1100px}
@@ -787,6 +793,7 @@ function IdentitySlide({ event, players, teams }) {
   );
 }
 
+/* all teams together on one slide */
 function TeamsSlide({ teams }) {
   return (
     <div className="slide">
@@ -799,6 +806,34 @@ function TeamsSlide({ teams }) {
             <small>Purse {formatCurrency(t.remainingBudget)}</small>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/* one full slide per team: logo, name, owner and purse */
+function TeamSlide({ team: t, index, total }) {
+  const tc = t.color || '#1e5bd8';
+  const spent = (t.budget ?? 0) - (t.remainingBudget ?? 0);
+  return (
+    <div className="slide" style={{ '--tc': tc }}>
+      <div className="sp-tier rv" style={{ '--d': '.05s' }}>Team {index + 1} of {total}</div>
+      <div className="sp-card tm rv" style={{ '--d': '.12s' }}>
+        {t.logo
+          ? <img src={t.logo} alt={t.name} />
+          : <div className="mono" style={{ background: tc }}>{t.shortName || initials(t.name)}</div>}
+      </div>
+      <div className={`sp-nm rv${dv(t.name)}`} style={{ '--d': '.2s' }}>{t.name}</div>
+      {t.owner && (
+        <div className="tm-owner rv" style={{ '--d': '.28s' }}>
+          <span>Owner</span><b className={dv(t.owner).trim()}>{t.owner}</b>
+        </div>
+      )}
+      <div className="kpis rv" style={{ '--d': '.36s' }}>
+        <div className="kpi"><b>{formatCurrency(t.budget)}</b><span>Total purse</span></div>
+        <div className="kpi"><b>{formatCurrency(t.remainingBudget)}</b><span>Purse left</span></div>
+        {spent > 0 && <div className="kpi"><b>{formatCurrency(spent)}</b><span>Spent</span></div>}
+        <div className="kpi"><b>{t.players?.length ?? 0}</b><span>Players</span></div>
       </div>
     </div>
   );
@@ -845,7 +880,10 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
     const shown = avail.slice(0, per * 5);                 // at most five pages
     for (let i = 0; i < shown.length; i += per) slides.push({ t: 'players', from: i, list: shown.slice(i, i + per), total: avail.length, ms: 9500 });
   }
-  if (pre && teams.length) slides.push({ t: 'teams', ms: 10000 });
+  if (pre && teams.length) {
+    slides.push({ t: 'teams', ms: 10000 });                                          // all teams on one slide
+    teams.forEach((tm, i) => slides.push({ t: 'team', team: tm, i, ms: 8000 }));     // then one slide per team
+  }
   if (sponsors.length) {
     slides.push({ t: 'partners', ms: 9000 });
     sponsors.forEach(s => slides.push({ t: 'sp', s, ms: 7500 }));
@@ -875,6 +913,7 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
         {cur.t === 'id' && <IdentitySlide event={event} players={players} teams={teams} />}
         {cur.t === 'players' && <PlayersSlide list={cur.list} from={cur.from} total={cur.total} />}
         {cur.t === 'teams' && <TeamsSlide teams={teams} />}
+        {cur.t === 'team' && <TeamSlide team={cur.team} index={cur.i} total={teams.length} />}
         {cur.t === 'partners' && <PartnersSlide sponsors={sponsors} />}
         {cur.t === 'sp' && <SponsorSlide s={cur.s} />}
       </div>
