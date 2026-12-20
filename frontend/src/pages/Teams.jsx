@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api, formatCurrency, buildFormData, ROLE_COLORS } from '../utils/api';
 import TeamModal from '../components/TeamModal';
 import Icon from '../components/Icon';
+
+// image urls and public ids belong to the server: never send them back
+const SERVER_IMAGE_KEYS = ['logoPublicId', 'ownerImage', 'ownerImagePublicId', 'iconPlayerImage', 'iconPlayerImagePublicId'];
+const initials = (n = '') => n.split(' ').map(w => w[0]).filter(Boolean).join('').slice(0, 2).toUpperCase();
 
 export default function Teams() {
   const { teams, refreshTeams, activeEvent, showToast } = useApp();
@@ -11,6 +15,7 @@ export default function Teams() {
   const [expandedTeam, setExpandedTeam] = useState(null);
   const [teamDetails, setTeamDetails] = useState({});
   const [saving, setSaving] = useState(false);
+  const busyRef = useRef(false);                // blocks a second Save while one is still being sent
 
   const params = () => (activeEvent ? { auctionEvent: activeEvent._id } : {});
 
@@ -25,18 +30,27 @@ export default function Teams() {
     } catch (e) { showToast(e.message, 'error'); }
   };
 
-  const handleSave = async (form, logoFile) => {
+  // media (optional, from TeamMediaFields): { iconPlayerName, ownerFile, iconFile, removeOwner, removeIcon }
+  const handleSave = async (form, logoFile, media = {}) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setSaving(true);
     try {
       const data = { ...form };
+      SERVER_IMAGE_KEYS.forEach(k => delete data[k]);
       if (activeEvent && !editTeam) data.auctionEvent = activeEvent._id;
+      if (media.iconPlayerName !== undefined) data.iconPlayerName = media.iconPlayerName;
+      if (media.ownerFile) data.ownerImage = media.ownerFile;
+      if (media.iconFile) data.iconImage = media.iconFile;
+      if (media.removeOwner && !media.ownerFile) data.removeOwnerImage = '1';
+      if (media.removeIcon && !media.iconFile) data.removeIconPlayer = '1';
       const fd = buildFormData(data, logoFile, 'logo');
       if (editTeam) { await api.updateTeam(editTeam._id, fd); showToast('Team updated'); }
       else { await api.createTeam(fd); showToast('Team created'); }
       setShowModal(false); setEditTeam(null);
       refreshTeams(params());
     } catch (e) { showToast(e.message, 'error'); }
-    finally { setSaving(false); }
+    finally { busyRef.current = false; setSaving(false); }
   };
 
   const handleDelete = async (t) => {
@@ -75,6 +89,7 @@ export default function Teams() {
             const details = teamDetails[t._id];
             const isExpanded = expandedTeam === t._id;
             const low = t.remainingBudget < t.budget * 0.2;
+            const hasIcon = !!(t.iconPlayerName || t.iconPlayerImage);
             return (
               <div key={t._id} className="team-card" style={{ borderTop: `3px solid ${t.color}` }}>
                 <div className="team-card-header">
@@ -85,8 +100,11 @@ export default function Teams() {
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: '1.08rem', fontFamily: 'Rajdhani', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <Icon name="user" size={13} /> {t.owner}
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {t.ownerImage
+                        ? <img src={t.ownerImage} alt="" style={{ width: 20, height: 20, borderRadius: '50%', objectFit: 'cover', flex: 'none' }} />
+                        : <Icon name="user" size={13} />}
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.owner}</span>
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
@@ -102,6 +120,17 @@ export default function Teams() {
                   </div>
                   <div className="team-stat-row"><span className="label">Spent</span><span className="val">{formatCurrency(spent)}</span></div>
                   <div className="team-stat-row"><span className="label">Players</span><span className="val">{t.players.length} / {t.maxPlayers}</span></div>
+                  {hasIcon && (
+                    <div className="team-stat-row">
+                      <span className="label">Icon player</span>
+                      <span className="val" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                        {t.iconPlayerImage
+                          ? <img src={t.iconPlayerImage} alt="" style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover', flex: 'none' }} />
+                          : <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--bg3)', fontSize: '0.6rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>{initials(t.iconPlayerName)}</span>}
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.iconPlayerName || 'Icon player'}</span>
+                      </span>
+                    </div>
+                  )}
                   <div className="budget-bar"><div className="budget-bar-fill" style={{ width: `${pct}%`, background: t.color }} /></div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text3)', marginTop: 5 }}>{pct}% of purse used</div>
 
@@ -134,7 +163,7 @@ export default function Teams() {
       )}
 
       {showModal && (
-        <TeamModal team={editTeam} defaultBudget={activeEvent?.defaultTeamBudget} onSave={handleSave} onClose={() => { setShowModal(false); setEditTeam(null); }} />
+        <TeamModal team={editTeam} defaultBudget={activeEvent?.defaultTeamBudget} saving={saving} onSave={handleSave} onClose={() => { setShowModal(false); setEditTeam(null); }} />
       )}
     </div>
   );
