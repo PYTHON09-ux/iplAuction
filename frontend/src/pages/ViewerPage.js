@@ -408,6 +408,21 @@ const CSS = `
 .vp.fs .person-ph{width:clamp(80px,15vh,170px);height:clamp(80px,15vh,170px)}
 .vp.fs .person-tx b{font-size:clamp(1.5rem,2.8vw,3.2rem)}
 
+/* team slide grid: logo and team name on the left, owner and icon player on the right */
+.tm-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(18px,3.4vw,56px);align-items:center;width:100%;max-width:1100px}
+.tm-grid.solo{grid-template-columns:1fr}
+.tm-left{display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2vh,20px);min-width:0}
+.tm-left .sp-card{min-width:0;width:100%;max-width:100%}
+.tm-left .sp-nm{text-align:center}
+.tm-right{display:flex;flex-direction:column;gap:clamp(10px,2vh,18px);min-width:0}
+.tm-right .person,.vp.fs .tm-right .person{min-width:0;width:100%}
+.tm-right .person-ph{width:clamp(72px,16vh,150px);height:clamp(72px,16vh,150px)}
+.vp.fs .tm-right .person-ph{width:clamp(90px,19vh,190px);height:clamp(90px,19vh,190px)}
+@media (max-width:860px){
+  .tm-grid{grid-template-columns:1fr}
+  .tm-right .person-ph{width:72px;height:72px}
+}
+
 /* players slide: round photo with the name beside it */
 .pl-count{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted);margin-top:-6px}
 .pl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.4vh,14px);width:100%;max-width:1100px}
@@ -845,18 +860,22 @@ function TeamSlide({ team: t, index, total }) {
   return (
     <div className="slide" style={{ '--tc': tc }}>
       <div className="sp-tier rv" style={{ '--d': '.05s' }}>Team {index + 1} of {total}</div>
-      <div className="sp-card tm rv" style={{ '--d': '.12s' }}>
-        {t.logo
-          ? <img src={t.logo} alt={t.name} />
-          : <div className="mono" style={{ background: tc }}>{t.shortName || initials(t.name)}</div>}
-      </div>
-      <div className={`sp-nm rv${dv(t.name)}`} style={{ '--d': '.2s' }}>{t.name}</div>
-      {(hasOwner || hasIcon) && (
-        <div className="ppl">
-          {hasOwner && <PersonCard label="Owner" name={t.owner} image={t.ownerImage} delay=".28s" />}
-          {hasIcon && <PersonCard label="Icon player" name={t.iconPlayerName} image={t.iconPlayerImage} fit delay=".34s" />}
+      <div className={`tm-grid${hasOwner || hasIcon ? '' : ' solo'}`}>
+        <div className="tm-left">
+          <div className="sp-card tm rv" style={{ '--d': '.12s' }}>
+            {t.logo
+              ? <img src={t.logo} alt={t.name} />
+              : <div className="mono" style={{ background: tc }}>{t.shortName || initials(t.name)}</div>}
+          </div>
+          <div className={`sp-nm rv${dv(t.name)}`} style={{ '--d': '.2s' }}>{t.name}</div>
         </div>
-      )}
+        {(hasOwner || hasIcon) && (
+          <div className="tm-right">
+            {hasOwner && <PersonCard label="Owner" name={t.owner} image={t.ownerImage} delay=".28s" />}
+            {hasIcon && <PersonCard label="Icon player" name={t.iconPlayerName} image={t.iconPlayerImage} fit delay=".34s" />}
+          </div>
+        )}
+      </div>
       <div className="kpis rv" style={{ '--d': '.42s' }}>
         <div className="kpi"><b>{formatCurrency(t.budget)}</b><span>Total purse</span></div>
         <div className="kpi"><b>{formatCurrency(t.remainingBudget)}</b><span>Purse left</span></div>
