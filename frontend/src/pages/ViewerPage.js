@@ -363,9 +363,9 @@ const CSS = `
 .stg-pill{display:inline-flex;align-items:center;gap:9px;padding:7px 15px;border-radius:5px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;background:var(--pn2);color:#fff;border:1px solid var(--gold)}
 .pn.col{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:clamp(8px,1.5vh,14px);padding:clamp(54px,8vh,72px) clamp(40px,6vw,96px) clamp(16px,3vh,32px) clamp(18px,3vw,40px)}
 .pn.col>*{position:relative;z-index:1}
-.deck{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;padding:clamp(54px,8vh,76px) clamp(16px,3vw,44px) clamp(28px,4vh,44px);min-height:0;overflow:hidden}
+.deck{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;padding:clamp(46px,6.5vh,62px) clamp(12px,2vw,30px) clamp(26px,3.6vh,36px);min-height:0;overflow:hidden}
 .deck>.wipe{z-index:8}
-.slide{position:relative;z-index:2;width:100%;max-height:100%;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2vh,22px)}
+.slide{position:relative;z-index:2;width:100%;max-height:100%;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6vh,18px)}
 .deck-dots{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:7px;align-items:center;z-index:3;font-size:12px;font-weight:700;color:var(--bc-muted)}
 .deck-dots i{width:7px;height:7px;border-radius:50%;background:var(--bc-line)}
 .deck-dots i.on{width:22px;border-radius:4px;background:var(--gold)}
@@ -377,14 +377,14 @@ const CSS = `
 .kpi span{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted)}
 .h-line{display:flex;align-items:center;gap:14px;width:100%;max-width:900px;font-size:clamp(11px,1.15vw,15px);font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
 .h-line::before,.h-line::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
-.tiles{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:1000px}
-.tile{width:clamp(110px,12vw,170px);display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px;border-radius:10px;background:var(--bc-card);border:1px solid var(--bc-line);border-top:3px solid var(--gold)}
-.tile .lg{width:100%;height:clamp(34px,6.5vh,64px);display:flex;align-items:center;justify-content:center;background:#fff;border-radius:8px;padding:4px 8px}
+.tiles{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:1500px}
+.tile{width:clamp(130px,15vw,230px);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border-radius:10px;background:var(--bc-card);border:1px solid var(--bc-line);border-top:3px solid var(--gold)}
+.tile .lg{width:100%;height:clamp(48px,9vh,96px);display:flex;align-items:center;justify-content:center;background:#fff;border-radius:8px;padding:4px 8px}
 .tile .lg img{max-width:100%;max-height:100%;object-fit:contain}
 .tile .lg.team{background:transparent;padding:0}
-.tile .lg.team .vp-tlogo{width:clamp(36px,6vh,60px);height:clamp(36px,6vh,60px)}
-.tile b{font-size:clamp(11px,1vw,14px);font-weight:700;text-align:center;overflow-wrap:anywhere;line-height:1.4}
-.tile small{font-size:11px;color:var(--bc-muted)}
+.tile .lg.team .vp-tlogo{width:clamp(52px,10vh,100px);height:clamp(52px,10vh,100px)}
+.tile b{font-size:clamp(13px,1.3vw,19px);font-weight:700;text-align:center;overflow-wrap:anywhere;line-height:1.4}
+.tile small{font-size:clamp(11px,1vw,15px);color:var(--bc-muted)}
 .mono{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:8px;background:linear-gradient(135deg,var(--pn1),var(--pn2));color:#fff;font-family:var(--disp);font-weight:800;font-size:1.6rem}
 .sp-tier{padding:6px 18px;border-radius:4px;font-size:clamp(11px,1.15vw,15px);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#101828;background:var(--gold)}
 .sp-card{background:#fff;border-radius:16px;border:1px solid var(--bc-line);box-shadow:0 24px 60px rgba(0,0,0,.25);padding:clamp(18px,4vh,46px) clamp(24px,4vw,62px);max-width:92%;min-width:clamp(220px,30vw,500px);display:flex;align-items:center;justify-content:center}
@@ -409,29 +409,38 @@ const CSS = `
 .vp.fs .person-tx b{font-size:clamp(1.5rem,2.8vw,3.2rem)}
 
 /* team slide grid: logo and team name on the left, owner and icon player on the right */
-.tm-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(18px,3.4vw,56px);align-items:center;width:100%;max-width:1100px}
+.tm-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(16px,2.6vw,40px);align-items:center;width:100%;max-width:1500px}
 .tm-grid.solo{grid-template-columns:1fr}
 .tm-left{display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2vh,20px);min-width:0}
-.tm-left .sp-card{min-width:0;width:100%;max-width:100%}
-.tm-left .sp-nm{text-align:center}
+.tm-left .sp-card{min-width:0;width:100%;max-width:100%;padding:clamp(14px,3vh,32px)}
+.tm-left .sp-card img{max-height:clamp(110px,34vh,400px)}
+.vp.fs .tm-left .sp-card{min-width:0}
+.vp.fs .tm-left .sp-card img{max-height:clamp(140px,40vh,460px)}
+.tm-left .sp-nm{text-align:center;font-size:clamp(2.6rem,5.6vw,6.2rem)}
 .tm-right{display:flex;flex-direction:column;gap:clamp(10px,2vh,18px);min-width:0}
 .tm-right .person,.vp.fs .tm-right .person{min-width:0;width:100%}
-.tm-right .person-ph{width:clamp(72px,16vh,150px);height:clamp(72px,16vh,150px)}
-.vp.fs .tm-right .person-ph{width:clamp(90px,19vh,190px);height:clamp(90px,19vh,190px)}
+.tm-right .person-ph{width:clamp(88px,21vh,210px);height:clamp(88px,21vh,210px)}
+.tm-right .person-tx b{font-size:clamp(1.8rem,3.6vw,4.2rem)}
+.tm-right .person-tx small{font-size:clamp(12px,1.2vw,17px)}
+.vp.fs .tm-right .person-ph{width:clamp(110px,26vh,260px);height:clamp(110px,26vh,260px)}
+.vp.fs .tm-right .person-tx b{font-size:clamp(2.2rem,4vw,5rem)}
 @media (max-width:860px){
   .tm-grid{grid-template-columns:1fr}
-  .tm-right .person-ph{width:72px;height:72px}
+  .tm-right .person-ph,.vp.fs .tm-right .person-ph{width:84px;height:84px}
+  .tm-right .person-tx b,.vp.fs .tm-right .person-tx b{font-size:1.7rem}
+  .tm-left .sp-nm{font-size:clamp(2.2rem,10vw,3.4rem)}
+  .tiles .tile{width:calc(33.333% - 8px)}
 }
 
 /* players slide: round photo with the name beside it */
 .pl-count{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted);margin-top:-6px}
-.pl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.4vh,14px);width:100%;max-width:1100px}
-.pl-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;border-radius:12px;background:var(--bc-card);border:1px solid var(--bc-line);border-top:3px solid var(--gold);min-width:0}
-.pl-ph{width:100%;height:clamp(64px,15vh,170px);border-radius:8px;background:linear-gradient(160deg,var(--pn1),var(--pn2));display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:var(--disp);font-weight:800;font-size:1.8rem}
+.pl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.4vh,14px);width:100%;max-width:1500px}
+.pl-card{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 12px 14px;border-radius:12px;background:var(--bc-card);border:1px solid var(--bc-line);border-top:3px solid var(--gold);min-width:0}
+.pl-ph{width:100%;height:clamp(76px,18vh,230px);border-radius:8px;background:linear-gradient(160deg,var(--pn1),var(--pn2));display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:var(--disp);font-weight:800;font-size:1.8rem}
 .pl-ph img{max-width:100%;max-height:100%;object-fit:contain}
-.pl-card b{width:100%;font-size:clamp(.82rem,1.3vh + .4rem,1.05rem);line-height:1.5;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pl-card small{font-size:11px;color:var(--bc-muted)}
-.pl-price{margin-top:2px;padding:2px 10px;border-radius:4px;background:var(--gold);color:#101828;font-family:var(--disp);font-weight:800;font-size:clamp(1rem,1.8vh + .3rem,1.35rem);line-height:1.3}
+.pl-card b{width:100%;font-size:clamp(1rem,1.7vh + .45rem,1.5rem);line-height:1.5;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-card small{font-size:clamp(12px,1.1vw,16px);color:var(--bc-muted)}
+.pl-price{margin-top:2px;padding:3px 12px;border-radius:4px;background:var(--gold);color:#101828;font-family:var(--disp);font-weight:800;font-size:clamp(1.2rem,2.2vh + .3rem,1.8rem);line-height:1.3}
 
 .wait{display:flex;flex-direction:column;align-items:center;gap:10px}
 .wait b{font-family:var(--disp);font-weight:800;font-size:clamp(2rem,4vw,4rem);line-height:1.2}
@@ -543,9 +552,10 @@ const CSS = `
 .vp.fs .vp-num b{font-size:clamp(2rem,3.2vw,3.8rem)}
 .vp.fs .stg{border-color:var(--bc-line)}
 .vp.fs .h-line{font-size:clamp(13px,1.5vw,22px)}
-.vp.fs .tile{width:clamp(130px,14vw,230px)}
-.vp.fs .tile b{font-size:clamp(12px,1.3vw,20px)}
-.vp.fs .tile small{font-size:clamp(11px,1vw,15px)}
+.vp.fs .tile{width:clamp(160px,17vw,290px)}
+.vp.fs .tile .lg.team .vp-tlogo{width:clamp(64px,12vh,120px);height:clamp(64px,12vh,120px)}
+.vp.fs .tile b{font-size:clamp(14px,1.5vw,24px)}
+.vp.fs .tile small{font-size:clamp(12px,1.2vw,18px)}
 .vp.fs .kpi{min-width:clamp(130px,14vw,230px)}
 .vp.fs .kpi b{font-size:clamp(2rem,3.6vw,4rem)}
 .vp.fs .id-desc{font-size:clamp(14px,1.6vw,24px)}
@@ -597,7 +607,7 @@ const CSS = `
   .pn.col{padding:56px 18px 24px}
   .deck{padding:22px 14px 40px;min-height:440px}
   .pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .pl-ph{height:clamp(70px,14vh,110px)}
+  .pl-ph{height:clamp(80px,16vh,130px)}
   .stg-pill{font-size:10px;padding:6px 11px}
   .vp-dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:4500;gap:8px;padding:8px 12px calc(8px + var(--sab));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line2)}
   .vp-dock button{position:relative;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-size:13px;font-weight:700;cursor:pointer;min-height:46px;-webkit-tap-highlight-color:transparent}
@@ -854,7 +864,6 @@ function PersonCard({ label, name, image, fit, delay }) {
 /* one full slide per team: logo, name, owner, icon player and purse */
 function TeamSlide({ team: t, index, total }) {
   const tc = t.color || '#1e5bd8';
-  const spent = (t.budget ?? 0) - (t.remainingBudget ?? 0);
   const hasOwner = t.owner || t.ownerImage;
   const hasIcon = t.iconPlayerName || t.iconPlayerImage;
   return (
@@ -875,12 +884,6 @@ function TeamSlide({ team: t, index, total }) {
             {hasIcon && <PersonCard label="Icon player" name={t.iconPlayerName} image={t.iconPlayerImage} fit delay=".34s" />}
           </div>
         )}
-      </div>
-      <div className="kpis rv" style={{ '--d': '.42s' }}>
-        <div className="kpi"><b>{formatCurrency(t.budget)}</b><span>Total purse</span></div>
-        <div className="kpi"><b>{formatCurrency(t.remainingBudget)}</b><span>Purse left</span></div>
-        {spent > 0 && <div className="kpi"><b>{formatCurrency(spent)}</b><span>Spent</span></div>}
-        <div className="kpi"><b>{t.players?.length ?? 0}</b><span>Players</span></div>
       </div>
     </div>
   );
