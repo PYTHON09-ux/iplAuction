@@ -67,6 +67,12 @@ export default function Teams() {
 
   return (
     <div>
+      <button
+        onClick={() => setShowExport(true)}
+        style={{ position: 'fixed', bottom: 16, right: 16, zIndex: 2000, padding: '10px 16px' }}
+      >
+        TEST: Export PDF
+      </button>
       <div className="page-header">
         <div>
           <h1><Icon name="shield" size={28} /> Teams</h1>
@@ -179,7 +185,7 @@ export default function Teams() {
           onClose={() => setShowExport(false)}
         />
       )}
-      
+
     </div>
   );
 }
