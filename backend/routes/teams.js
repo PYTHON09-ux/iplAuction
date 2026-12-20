@@ -3,7 +3,7 @@ const router = express.Router();
 const Team = require('../models/Team');
 const Player = require('../models/Player');
 const auth = require('../middleware/auth');
-const { uploadTeam, cloudinary } = require('../middleware/cloudinary');
+const { teamUpload, stripServerOwned, applyTeamImages, destroyImages, uploadedIds, teamImageIds } = require('../utils/teamImages');
 
 // GET all teams (public)
 router.get('/', async (req, res) => {
@@ -24,30 +24,35 @@ router.get('/:id', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// POST create team with optional logo (admin only)
-router.post('/', auth, uploadTeam.single('logo'), async (req, res) => {
+// POST create team with optional logo, owner photo and icon player photo (admin only)
+router.post('/', auth, teamUpload, async (req, res) => {
   try {
-    const data = { ...req.body };
-    if (req.file) { data.logo = req.file.path; data.logoPublicId = req.file.filename; }
-    const team = new Team(data);
+    const team = new Team(stripServerOwned({ ...req.body }));
+    applyTeamImages(req, team);
     await team.save();
     res.status(201).json(team);
-  } catch (err) { res.status(400).json({ error: err.message }); }
+  } catch (err) {
+    await destroyImages(uploadedIds(req));          // do not leave uploaded images behind when the team was not saved
+    res.status(400).json({ error: err.message });
+  }
 });
 
 // PUT update team (admin only)
-router.put('/:id', auth, uploadTeam.single('logo'), async (req, res) => {
+router.put('/:id', auth, teamUpload, async (req, res) => {
   try {
     const team = await Team.findById(req.params.id);
-    if (!team) return res.status(404).json({ error: 'Team not found' });
-    const data = { ...req.body };
-    if (req.file) {
-      if (team.logoPublicId) await cloudinary.uploader.destroy(team.logoPublicId).catch(() => {});
-      data.logo = req.file.path; data.logoPublicId = req.file.filename;
-    }
-    const updated = await Team.findByIdAndUpdate(req.params.id, data, { new: true });
-    res.json(updated);
-  } catch (err) { res.status(400).json({ error: err.message }); }
+    if (!team) { await destroyImages(uploadedIds(req)); return res.status(404).json({ error: 'Team not found' }); }
+    const data = stripServerOwned({ ...req.body });
+    ['_id', '__v', 'createdAt', 'updatedAt', 'players', 'auctionEvent', 'remainingBudget'].forEach(k => delete data[k]);
+    team.set(data);
+    const replaced = applyTeamImages(req, team);
+    await team.save();
+    await destroyImages(replaced);                  // old images are removed only after the new state is saved
+    res.json(team);
+  } catch (err) {
+    await destroyImages(uploadedIds(req));
+    res.status(400).json({ error: err.message });
+  }
 });
 
 // DELETE team (admin only)
@@ -55,7 +60,7 @@ router.delete('/:id', auth, async (req, res) => {
   try {
     const team = await Team.findById(req.params.id);
     if (!team) return res.status(404).json({ error: 'Team not found' });
-    if (team.logoPublicId) await cloudinary.uploader.destroy(team.logoPublicId).catch(() => {});
+    await destroyImages(teamImageIds(team));
     await Player.updateMany({ team: team._id }, { team: null, status: 'Available', soldPrice: null });
     await team.deleteOne();
     res.json({ message: 'Team deleted and players reset' });

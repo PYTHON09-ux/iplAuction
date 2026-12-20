@@ -6,6 +6,7 @@ const Player = require('../models/Player');
 const AuctionSession = require('../models/AuctionSession');
 const auth = require('../middleware/auth');
 const { uploadAuction, cloudinary } = require('../middleware/cloudinary');
+const { teamUpload, stripServerOwned, applyTeamImages, destroyImages, uploadedIds } = require('../utils/teamImages');
 
 /* ───────────────────────── helpers ───────────────────────── */
 
@@ -61,6 +62,7 @@ router.get('/', async (req, res) => {
 // ── IMPORTANT: specific routes BEFORE /:id wildcard ──────────────────────────
 
 // GET viewer live data for an event (public - matched by /TOKEN/live)
+// Teams are sent whole, so ownerImage, iconPlayerName and iconPlayerImage reach the viewer without extra work.
 router.get('/:token/live', async (req, res) => {
   try {
     const token = req.params.token.toUpperCase();
@@ -110,16 +112,18 @@ router.get('/:token/live', async (req, res) => {
   }
 });
 
-// PUT update a team: info, purse and logo (admin only)
+// PUT update a team: info, purse, logo, owner photo and icon player (admin only)
 // Registered before the generic /:id routes.
-router.put('/team/:teamId', auth, uploadImage, async (req, res) => {
+// Files:  logo (or image), ownerImage, iconImage.   Flags: removeOwnerImage=1, removeIconPlayer=1.
+router.put('/team/:teamId', auth, teamUpload, async (req, res) => {
   try {
     const team = await Team.findById(req.params.teamId);
-    if (!team) return res.status(404).json({ error: 'Team not found' });
+    if (!team) { await destroyImages(uploadedIds(req)); return res.status(404).json({ error: 'Team not found' }); }
 
     const body = { ...req.body };
     // never take these from the browser: they are owned by the server or populated copies
-    ['_id', '__v', 'createdAt', 'updatedAt', 'players', 'auctionEvent', 'remainingBudget', 'logo', 'image'].forEach(k => delete body[k]);
+    ['_id', '__v', 'createdAt', 'updatedAt', 'players', 'auctionEvent', 'remainingBudget'].forEach(k => delete body[k]);
+    stripServerOwned(body);              // image urls / public ids only ever come from real uploads
 
     for (const [k, raw] of Object.entries(body)) {
       const path = Team.schema.path(k);
@@ -135,7 +139,10 @@ router.put('/team/:teamId', auth, uploadImage, async (req, res) => {
         const nb = Number(val);
         if (Number.isNaN(nb) || nb <= 0) continue;
         const spent = (team.budget || 0) - (team.remainingBudget || 0);
-        if (nb < spent) return res.status(400).json({ error: `Budget cannot be lower than the amount already spent (${spent})` });
+        if (nb < spent) {
+          await destroyImages(uploadedIds(req));
+          return res.status(400).json({ error: `Budget cannot be lower than the amount already spent (${spent})` });
+        }
         team.remainingBudget = nb - spent;   // keep spent amount, move the purse
         team.budget = nb;
         continue;
@@ -143,13 +150,15 @@ router.put('/team/:teamId', auth, uploadImage, async (req, res) => {
       team.set(k, val);
     }
 
-    const url = uploadedUrl(req);
-    if (url) team.logo = url;
-
+    const replaced = applyTeamImages(req, team);
     await team.save();
+    await destroyImages(replaced);           // old images are removed only after the new state is saved
     await team.populate('players', 'name role soldPrice imageUrl');
     res.json(team);
-  } catch (err) { res.status(400).json({ error: err.message }); }
+  } catch (err) {
+    await destroyImages(uploadedIds(req));
+    res.status(400).json({ error: err.message });
+  }
 });
 
 // GET single event by ID or viewerToken (public) — wildcard, must be AFTER /live
@@ -212,7 +221,7 @@ router.post('/:id/teams', auth, async (req, res) => {
     const event = await AuctionEvent.findById(req.params.id);
     if (!event) return res.status(404).json({ error: 'Event not found' });
     const budget = Number(req.body.budget) || event.defaultTeamBudget;
-    const team = new Team({ ...req.body, auctionEvent: event._id, budget, remainingBudget: budget });
+    const team = new Team({ ...stripServerOwned({ ...req.body }), auctionEvent: event._id, budget, remainingBudget: budget });
     await team.save();
     event.teams.push(team._id);
     await event.save();

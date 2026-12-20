@@ -4,6 +4,13 @@ const teamSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   shortName: { type: String, required: true, maxlength: 4, uppercase: true },
   owner: { type: String, required: true },
+  // optional owner photo (shown on the team's slide in the viewer)
+  ownerImage: { type: String, default: '' },
+  ownerImagePublicId: { type: String, default: '' },
+  // optional icon player of this team in this auction: a name and a photo, both optional
+  iconPlayerName: { type: String, default: '', trim: true, maxlength: 60 },
+  iconPlayerImage: { type: String, default: '' },
+  iconPlayerImagePublicId: { type: String, default: '' },
   city: { type: String, default: '' },
   color: { type: String, default: '#3B82F6' },
   budget: { type: Number, required: true, default: 3000 },
