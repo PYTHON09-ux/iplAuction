@@ -392,11 +392,21 @@ const CSS = `
 .sp-card .mono{width:clamp(110px,16vh,190px);height:clamp(110px,16vh,190px);border-radius:16px;font-size:clamp(3rem,7vh,5.5rem)}
 .sp-nm{font-family:var(--disp);font-weight:800;line-height:1.12;font-size:clamp(2.2rem,5vw,5.2rem);overflow-wrap:anywhere;padding-block:.04em}
 
-/* dedicated team slide: team colour on the logo card, owner strip */
+/* dedicated team slide: team colour on the logo card */
 .sp-card.tm{border-top:8px solid var(--tc,var(--gold))}
-.tm-owner{display:inline-flex;align-items:baseline;gap:12px;padding:8px 22px;border-radius:6px;background:var(--gold);color:#101828;max-width:100%}
-.tm-owner span{font-size:clamp(11px,1.15vw,15px);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-.tm-owner b{font-family:var(--disp);font-weight:800;font-size:clamp(1.4rem,2.8vw,3rem);line-height:1.2;overflow-wrap:anywhere}
+
+/* owner and icon player cards on the team slide */
+.ppl{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;width:100%;max-width:900px}
+.person{display:flex;align-items:center;gap:clamp(10px,1.4vw,18px);padding:10px clamp(14px,1.8vw,26px) 10px 10px;border-radius:12px;background:var(--bc-card);border:1px solid var(--bc-line);border-left:4px solid var(--gold);min-width:clamp(220px,24vw,360px);max-width:100%;text-align:left}
+.person-ph{flex:none;width:clamp(64px,12vh,128px);height:clamp(64px,12vh,128px);border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--pn1),var(--pn2));color:#fff;font-family:var(--disp);font-weight:800;font-size:1.8rem}
+.person-ph img{width:100%;height:100%;object-fit:cover;object-position:center top}
+.person-ph.fit img{object-fit:contain;object-position:center}
+.person-tx{min-width:0}
+.person-tx small{display:block;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:2px}
+.person-tx b{display:block;font-family:var(--disp);font-weight:800;line-height:1.15;font-size:clamp(1.3rem,2.4vw,2.6rem);overflow-wrap:anywhere}
+.vp.fs .person{min-width:clamp(260px,28vw,460px)}
+.vp.fs .person-ph{width:clamp(80px,15vh,170px);height:clamp(80px,15vh,170px)}
+.vp.fs .person-tx b{font-size:clamp(1.5rem,2.8vw,3.2rem)}
 
 /* players slide: round photo with the name beside it */
 .pl-count{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted);margin-top:-6px}
@@ -811,10 +821,27 @@ function TeamsSlide({ teams }) {
   );
 }
 
-/* one full slide per team: logo, name, owner and purse */
+/* owner / icon player card: photo (or initials) beside a label and a name */
+function PersonCard({ label, name, image, fit, delay }) {
+  return (
+    <div className="person rv" style={{ '--d': delay }}>
+      <div className={`person-ph${fit ? ' fit' : ''}`}>
+        {image ? <img src={image} alt={name || label} /> : initials(name)}
+      </div>
+      <div className="person-tx">
+        <small>{label}</small>
+        <b className={dv(name).trim()}>{name || 'To be announced'}</b>
+      </div>
+    </div>
+  );
+}
+
+/* one full slide per team: logo, name, owner, icon player and purse */
 function TeamSlide({ team: t, index, total }) {
   const tc = t.color || '#1e5bd8';
   const spent = (t.budget ?? 0) - (t.remainingBudget ?? 0);
+  const hasOwner = t.owner || t.ownerImage;
+  const hasIcon = t.iconPlayerName || t.iconPlayerImage;
   return (
     <div className="slide" style={{ '--tc': tc }}>
       <div className="sp-tier rv" style={{ '--d': '.05s' }}>Team {index + 1} of {total}</div>
@@ -824,12 +851,13 @@ function TeamSlide({ team: t, index, total }) {
           : <div className="mono" style={{ background: tc }}>{t.shortName || initials(t.name)}</div>}
       </div>
       <div className={`sp-nm rv${dv(t.name)}`} style={{ '--d': '.2s' }}>{t.name}</div>
-      {t.owner && (
-        <div className="tm-owner rv" style={{ '--d': '.28s' }}>
-          <span>Owner</span><b className={dv(t.owner).trim()}>{t.owner}</b>
+      {(hasOwner || hasIcon) && (
+        <div className="ppl">
+          {hasOwner && <PersonCard label="Owner" name={t.owner} image={t.ownerImage} delay=".28s" />}
+          {hasIcon && <PersonCard label="Icon player" name={t.iconPlayerName} image={t.iconPlayerImage} fit delay=".34s" />}
         </div>
       )}
-      <div className="kpis rv" style={{ '--d': '.36s' }}>
+      <div className="kpis rv" style={{ '--d': '.42s' }}>
         <div className="kpi"><b>{formatCurrency(t.budget)}</b><span>Total purse</span></div>
         <div className="kpi"><b>{formatCurrency(t.remainingBudget)}</b><span>Purse left</span></div>
         {spent > 0 && <div className="kpi"><b>{formatCurrency(spent)}</b><span>Spent</span></div>}
