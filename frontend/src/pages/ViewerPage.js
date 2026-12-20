@@ -379,6 +379,7 @@ const CSS = `
 .h-line::before,.h-line::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
 .tiles{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:1500px}
 .tile{width:clamp(130px,15vw,230px);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border-radius:10px;background:var(--bc-card);border:1px solid var(--bc-line);border-top:3px solid var(--gold)}
+.tiles.teams .tile{gap:clamp(10px,1.5vh,16px);padding:clamp(16px,2.2vh,26px) clamp(12px,1.4vw,20px)}
 .tile .lg{width:100%;height:clamp(48px,9vh,96px);display:flex;align-items:center;justify-content:center;background:#fff;border-radius:8px;padding:4px 8px}
 .tile .lg img{max-width:100%;max-height:100%;object-fit:contain}
 .tile .lg.team{background:transparent;padding:0}
@@ -434,13 +435,13 @@ const CSS = `
 
 /* players slide: round photo with the name beside it */
 .pl-count{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted);margin-top:-6px}
-.pl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.4vh,14px);width:100%;max-width:1500px}
-.pl-card{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 12px 14px;border-radius:12px;background:var(--bc-card);border:1px solid var(--bc-line);border-top:3px solid var(--gold);min-width:0}
-.pl-ph{width:100%;height:clamp(76px,18vh,230px);border-radius:8px;background:linear-gradient(160deg,var(--pn1),var(--pn2));display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:var(--disp);font-weight:800;font-size:1.8rem}
+.pl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.4vh,14px);width:100%;max-width:1300px}
+.pl-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:11px 11px 13px;border-radius:12px;background:var(--bc-card);border:1px solid var(--bc-line);border-top:3px solid var(--gold);min-width:0}
+.pl-ph{width:100%;height:clamp(70px,16.5vh,200px);border-radius:8px;background:linear-gradient(160deg,var(--pn1),var(--pn2));display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:var(--disp);font-weight:800;font-size:1.8rem}
 .pl-ph img{max-width:100%;max-height:100%;object-fit:contain}
-.pl-card b{width:100%;font-size:clamp(1rem,1.7vh + .45rem,1.5rem);line-height:1.5;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pl-card small{font-size:clamp(12px,1.1vw,16px);color:var(--bc-muted)}
-.pl-price{margin-top:2px;padding:3px 12px;border-radius:4px;background:var(--gold);color:#101828;font-family:var(--disp);font-weight:800;font-size:clamp(1.2rem,2.2vh + .3rem,1.8rem);line-height:1.3}
+.pl-card b{width:100%;font-size:clamp(.9rem,1.5vh + .42rem,1.25rem);line-height:1.5;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-card small{font-size:clamp(11px,1vw,14px);color:var(--bc-muted)}
+.pl-price{margin-top:2px;padding:2px 11px;border-radius:4px;background:var(--gold);color:#101828;font-family:var(--disp);font-weight:800;font-size:clamp(1.1rem,2vh + .3rem,1.55rem);line-height:1.3}
 
 .wait{display:flex;flex-direction:column;align-items:center;gap:10px}
 .wait b{font-family:var(--disp);font-weight:800;font-size:clamp(2rem,4vw,4rem);line-height:1.2}
@@ -607,7 +608,7 @@ const CSS = `
   .pn.col{padding:56px 18px 24px}
   .deck{padding:22px 14px 40px;min-height:440px}
   .pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .pl-ph{height:clamp(80px,16vh,130px)}
+  .pl-ph{height:clamp(74px,15vh,120px)}
   .stg-pill{font-size:10px;padding:6px 11px}
   .vp-dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:4500;gap:8px;padding:8px 12px calc(8px + var(--sab));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line2)}
   .vp-dock button{position:relative;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-size:13px;font-weight:700;cursor:pointer;min-height:46px;-webkit-tap-highlight-color:transparent}
@@ -833,7 +834,7 @@ function TeamsSlide({ teams }) {
   return (
     <div className="slide">
       <div className="h-line rv" style={{ '--d': '.05s' }}>The teams</div>
-      <div className="tiles">
+      <div className="tiles teams">
         {teams.slice(0, 12).map((t, i) => (
           <div className="tile rv" key={t._id} style={{ '--d': `${0.1 + i * 0.05}s` }}>
             <div className="lg team"><div className="vp-tlogo" style={{ background: t.color || 'var(--pn1)' }}>{t.logo ? <img src={t.logo} alt="" /> : t.shortName}</div></div>
