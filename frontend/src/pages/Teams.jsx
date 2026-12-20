@@ -69,12 +69,6 @@ export default function Teams() {
     <div>
 
       <div className="page-header">
-        <button
-          onClick={() => setShowExport(true)}
-          style={{ position: 'fixed', bottom: 16, right: 16, zIndex: 2000, padding: '10px 16px' }}
-        >
-          TEST: Export PDF
-        </button>
         <div>
           <h1><Icon name="shield" size={28} /> Teams</h1>
           <p>{teams.length} teams · {activeEvent ? activeEvent.name : 'All auctions'}</p>
