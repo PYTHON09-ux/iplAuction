@@ -136,7 +136,10 @@ function readSubmission(fields, body, file) {
       if (!Number.isFinite(Number(raw))) return { error: `${f.label} must be a number` };
       v = Number(raw);
       if (f.key === 'age') v = Math.min(70, Math.max(8, v));
-      if (f.key === 'jerseyNumber') v = Math.min(999, Math.max(0, Math.round(v)));
+      if (f.key === 'jerseyNumber') {
+        v = Math.round(v);
+        if (v < 0 || v > 9999) return { error: 'Jersey number must be between 0 and 9999' };
+      }
     } else if (f.type === 'email') {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw)) return { error: `Enter a valid ${f.label.toLowerCase()}` };
       v = raw.slice(0, 120);
