@@ -13,6 +13,16 @@ const auctionEventSchema = new mongoose.Schema({
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
   viewerToken: { type: String, unique: true },
   logo: { type: String, default: '' },
+
+  // capping and auction settings
+  
+  categoryCapEnabled: { type: Boolean, default: false },
+  categoryCaps: {
+    batsman: { type: Number, default: null, min: 0 },   // null = no limit
+    bowler: { type: Number, default: null, min: 0 },
+    allRounder: { type: Number, default: null, min: 0 },
+  },
+
 }, { timestamps: true });
 
 // Generate a short viewer token on create
