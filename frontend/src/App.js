@@ -5,6 +5,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { api } from './utils/api';
 import Sidebar from './components/Sidebar';
 import Toast from './components/Toast';
+import NotFound from './components/NotFound';
 import AuthPage from './pages/AuthPage';
 import Dashboard from './pages/Dashboard';
 import Events from './pages/Events';
@@ -15,12 +16,23 @@ import History from './pages/History';
 import Settings from './pages/Settings';
 import ViewerPage from './pages/ViewerPage';
 import RegisterPage from './pages/RegisterPage';
+import { resolveRoute, LAST_PUBLIC } from './utils/routing';
 
-// Detect if we're on a viewer route: /viewer/TOKEN
-function getViewerToken() {
-  const path = window.location.pathname;
-  const match = path.match(/^\/viewer\/([A-Z0-9]+)\/?$/i);
-  return match ? match[1].toUpperCase() : null;
+const safeGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const isStandalone = () => {
+  try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch { return false; }
+};
+
+// Works out the screen for the address. Unknown addresses are a 404 page, no longer the admin login.
+function currentRoute() {
+  const input = (pathname) => ({ pathname, standalone: isStandalone(), lastPublicPath: safeGet(LAST_PUBLIC), hasAdminToken: !!safeGet('ca_token') });
+  let r = resolveRoute(input(window.location.pathname));
+  if (r.type === 'redirect') {
+    window.history.replaceState(null, '', r.to + window.location.search);
+    r = resolveRoute(input(r.to));
+  }
+  if (r.type === 'viewer') { try { localStorage.setItem(LAST_PUBLIC, r.path); } catch { /* private mode */ } }
+  return r;
 }
 
 function AdminApp() {
@@ -95,9 +107,10 @@ function ViewerOrRegister({ token }) {
 }
 
 export default function App() {
-  const viewerToken = getViewerToken();
+  const [route] = useState(currentRoute);
 
-  if (viewerToken) return <ViewerOrRegister token={viewerToken} />;
+  if (route.type === 'viewer') return <ViewerOrRegister token={route.token} />;
+  if (route.type === 'notfound') return <NotFound />;
 
   return (
     <AppProvider>
