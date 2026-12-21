@@ -1,14 +1,16 @@
 import { useEffect, useState, useRef, useCallback, createContext, useContext } from 'react';
 import { api, formatCurrency, ROLE_COLORS, sponsorImg } from '../utils/api';
-import { ANNOUNCE_SECONDS } from '../utils/announce';
 import ChatPanel from '../components/ChatPanel.jsx';
 import TeamPortal from './TeamPortal.jsx';
 import RegisterPage from './RegisterPage.jsx';
 
 const RESULT_MS = 7000;
-/* The cinematic screens (player intro, sold, unsold) run in any fullscreen view.
+/* The cinematic screens (sold, unsold) run in any fullscreen view.
    Set to true to limit them to the pop-out window. */
 const CINEMA_NEEDS_POPOUT = false;
+/* How many players one "players" slide shows (4 on phones). The players still to come are split
+   evenly into as many slides as needed, and each round of the slide loop shows the next slide. */
+const PLAYERS_PER_SLOT = 8;
 
 /* ───────────────────────── helpers ───────────────────────── */
 
@@ -85,41 +87,6 @@ function PlayerPhoto({ player, color }) {
   return player.imageUrl
     ? <img src={player.imageUrl} alt={player.name} />
     : <div className="ph-fb" style={{ color }}>{initials(player.name)}</div>;
-}
-
-/* counts down `total` seconds from mount, then calls onDone once */
-function useCountdown(total, onDone) {
-  const [left, setLeft] = useState(total);
-  const doneRef = useRef(onDone);
-  doneRef.current = onDone;
-  useEffect(() => {
-    const start = Date.now();
-    const id = setInterval(() => {
-      const l = Math.max(0, total - (Date.now() - start) / 1000);
-      setLeft(l);
-      if (l <= 0) { clearInterval(id); doneRef.current?.(); }
-    }, 200);
-    return () => clearInterval(id);
-  }, [total]);
-  return left;
-}
-
-function CountUp({ value, delay = 900, duration = 1600 }) {
-  const n = Number(value);
-  const [v, setV] = useState(0);
-  useEffect(() => {
-    let raf;
-    const t0 = performance.now();
-    const tick = t => {
-      const k = Math.max(0, Math.min(1, (t - t0 - delay) / duration));
-      setV(n * (1 - Math.pow(1 - k, 3)));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [n, delay, duration]);
-  const dec = Number.isInteger(n) ? 0 : (String(n).split('.')[1] || '').length;
-  return <>{v.toFixed(dec)}</>;
 }
 
 /* ───────────────────────── broadcast building blocks ───────────────────────── */
@@ -239,7 +206,7 @@ const CSS = `
 .pn img{max-width:88%;max-height:90%;width:auto;height:auto;object-fit:contain;filter:drop-shadow(0 22px 26px rgba(0,0,0,.5))}
 .ph-fb{font-family:var(--disp);font-weight:800;font-size:clamp(5rem,14vw,11rem);opacity:.35;line-height:1}
 
-/* ── cinematic screens: player intro, sold, unsold ── */
+/* ── cinematic screens: sold, unsold ── */
 .ov{position:absolute;inset:0;z-index:40;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);color:var(--bc-text);background:var(--bc-bg);overflow:hidden;animation:ovIn .35s ease both,ovOut .5s ease calc(var(--dur,6s) - .5s) forwards}
 .ov>*{position:relative;z-index:2}
 .ov>.scene{position:absolute;z-index:0}
@@ -247,22 +214,8 @@ const CSS = `
 .ov .rv{--base:.75s}
 .ov-body{display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,22px);padding:clamp(22px,4vw,72px) clamp(22px,4vw,72px) clamp(22px,4vw,72px) clamp(10px,1vw,20px);min-width:0}
 .kick{display:flex;align-items:center;gap:10px;font-size:clamp(11px,1.15vw,15px);font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
-.role-pill{display:inline-block;padding:5px 16px;border-radius:4px;border:1px solid var(--gold);color:var(--gold);font-size:clamp(11px,1.1vw,15px);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
 .ov-name{font-family:var(--disp);font-weight:800;line-height:1.06;font-size:clamp(3rem,7.4vw,8.8rem);overflow-wrap:anywhere;padding-block:.04em}
 .rule{display:block;height:4px;width:clamp(90px,10vw,150px);border-radius:2px;background:var(--gold)}
-.ov-sub{font-size:clamp(14px,1.6vw,22px);color:var(--bc-muted);line-height:1.5}
-.ov-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:12px}
-.ov-num{padding:clamp(10px,1.5vh,16px) 16px;border-radius:10px;background:var(--bc-card);border:1px solid var(--bc-line);border-left:4px solid var(--sc,var(--accent))}
-.ov-num b{display:block;font-family:var(--disp);font-weight:800;line-height:1.1;font-size:clamp(1.9rem,4vw,4.2rem);font-variant-numeric:tabular-nums}
-.ov-num span{font-size:clamp(11px,1.1vw,15px);color:var(--bc-muted);font-weight:600}
-.ov-base{display:inline-flex;align-items:baseline;gap:12px;align-self:flex-start;padding:8px 20px;border-radius:6px;background:var(--gold);color:#101828}
-.ov-base span{font-size:clamp(12px,1.2vw,16px);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-.ov-base b{font-family:var(--disp);font-size:clamp(1.7rem,3.2vw,3.6rem);font-weight:800;line-height:1.1}
-.ov-cd{position:absolute!important;z-index:6!important;top:clamp(12px,2.4vh,24px);right:clamp(12px,2vw,26px);min-width:160px;padding:10px 14px;border-radius:12px;background:var(--bc-card);border:1px solid var(--bc-line);backdrop-filter:blur(8px)}
-.ov-cd small{display:block;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bc-muted)}
-.ov-cd b{display:block;font-family:var(--disp);font-weight:800;font-size:clamp(1.8rem,3vw,2.8rem);line-height:1.1;font-variant-numeric:tabular-nums}
-.ov-cd i{display:block;height:4px;border-radius:2px;background:var(--bc-line);overflow:hidden;margin-top:6px}
-.ov-cd i s{display:block;height:100%;background:var(--gold);transition:width .25s linear}
 .ov-bar{position:absolute!important;left:0;right:0;bottom:0;height:4px;background:var(--bc-line);z-index:6!important}
 .ov-bar i{display:block;height:100%;background:var(--gold);animation:barDown 6s linear forwards}
 .res-title{font-family:var(--disp);font-weight:800;line-height:1.05;letter-spacing:.03em;font-size:clamp(4rem,11vw,12rem);color:var(--gold)}
@@ -350,10 +303,6 @@ const CSS = `
 .vp-num{background:var(--surface2);border:1px solid var(--line);border-left:3px solid var(--sc,var(--accent));border-radius:var(--r-sm);padding:10px 12px}
 .vp-num b{display:block;font-family:var(--disp);font-size:1.8rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .vp-num span{font-size:11px;color:var(--muted);font-weight:600}
-.vp-announce{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:var(--r-sm);background:var(--warn-bg);border:1px solid var(--gold);color:var(--gold);font-weight:700}
-.vp-announce small{display:block;font-weight:500;color:var(--muted)}
-.vp-announce .n{font-family:var(--disp);font-size:2rem;line-height:1.1}
-.vp-announce i{position:absolute;left:0;bottom:0;height:3px;background:var(--gold);transition:width .2s linear}
 
 /* ── first view / between players / paused / before the auction ── */
 .stg{position:relative;grid-column:1/-1;overflow:hidden;border-radius:var(--r);border:1px solid var(--line2);display:grid;grid-template-columns:1fr;min-height:0;background:var(--bc-bg);color:var(--bc-text)}
@@ -426,12 +375,28 @@ const CSS = `
 .tm-right .person-tx small{font-size:clamp(12px,1.2vw,17px)}
 .vp.fs .tm-right .person-ph{width:clamp(110px,26vh,260px);height:clamp(110px,26vh,260px)}
 .vp.fs .tm-right .person-tx b{font-size:clamp(2.2rem,4vw,5rem)}
+
+/* purse slide: what every team still has left to spend */
+.pu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,1.4vh,14px);width:100%;max-width:1300px}
+.pu-card{display:flex;align-items:center;gap:clamp(10px,1.2vw,18px);padding:clamp(8px,1.4vh,14px) clamp(12px,1.4vw,20px) clamp(8px,1.4vh,14px) clamp(8px,1.4vh,14px);border-radius:12px;background:var(--bc-card);border:1px solid var(--bc-line);border-left:5px solid var(--tc,var(--gold));min-width:0;text-align:left}
+.pu-card .vp-tlogo{width:clamp(40px,7vh,72px);height:clamp(40px,7vh,72px)}
+.pu-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.pu-tx b{font-size:clamp(13px,1.3vw,20px);font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+.pu-tx small{font-size:clamp(11px,1vw,14px);color:var(--bc-muted)}
+.pu-track{height:6px;border-radius:3px;background:var(--bc-line);overflow:hidden}
+.pu-track i{display:block;height:100%;border-radius:3px;background:var(--tc,var(--gold))}
+.pu-amt{flex:none;font-family:var(--disp);font-weight:800;line-height:1.1;font-size:clamp(1.5rem,3vw,3.4rem);color:var(--gold);font-variant-numeric:tabular-nums}
+.vp.fs .pu-card .vp-tlogo{width:clamp(48px,9vh,92px);height:clamp(48px,9vh,92px)}
+.vp.fs .pu-tx b{font-size:clamp(14px,1.5vw,24px)}
+.vp.fs .pu-amt{font-size:clamp(1.8rem,3.4vw,4.2rem)}
+
 @media (max-width:860px){
   .tm-grid{grid-template-columns:1fr}
   .tm-right .person-ph,.vp.fs .tm-right .person-ph{width:84px;height:84px}
   .tm-right .person-tx b,.vp.fs .tm-right .person-tx b{font-size:1.7rem}
   .tm-left .sp-nm{font-size:clamp(2.2rem,10vw,3.4rem)}
   .tiles .tile{width:calc(33.333% - 8px)}
+  .pu-grid{grid-template-columns:1fr}
 }
 
 /* players slide: round photo with the name beside it */
@@ -621,8 +586,6 @@ const CSS = `
   .ov .pnwrap{min-height:0;clip-path:polygon(0 0,100% 0,100% 94%,0 100%)}
   .ov .pn{clip-path:polygon(0 0,100% 0,100% 92.5%,0 98.5%)}
   .ov-body{padding:14px 18px;justify-content:flex-start;overflow:hidden;gap:10px}
-  .ov-nums{grid-template-columns:repeat(3,1fr);gap:8px}
-  .ov-cd{min-width:120px;padding:7px 10px}
   /* fullscreen on a phone keeps a one-screen layout */
   .vp.fs{height:100dvh;overflow:hidden}
   .vp.fs .vp-main{display:grid;flex:1;padding:6px 12px 10px}
@@ -642,41 +605,7 @@ function useInjectedStyles() {
   }, []);
 }
 
-/* ───────────────────────── player intro, sold, unsold ───────────────────────── */
-
-/* 18 second announcement of the next player (fullscreen) */
-function IntroOverlay({ player, seconds, onDone }) {
-  const left = useCountdown(seconds, onDone);
-  const nums = statList(player.stats);
-  const details = [player.battingStyle, player.bowlingStyle, player.nationality, player.age && `Age ${player.age}`].filter(Boolean);
-  return (
-    <div className="ov ov-intro" style={{ '--dur': `${seconds}s` }}>
-      <Scene />
-      <div className="pnwrap"><div className="pn"><PlayerPhoto player={player} color="#fff" /></div></div>
-      <div className="ov-body">
-        <div className="kick rv" style={{ '--d': '.05s' }}><span className="dot" />Next on the block</div>
-        <div className="rv" style={{ '--d': '.12s' }}><span className="role-pill">{player.role}</span></div>
-        <div className={`ov-name rv${dv(player.name)}`} style={{ '--d': '.2s' }}>{player.name}</div>
-        <i className="rule rv" style={{ '--d': '.28s' }} />
-        {details.length > 0 && <div className="ov-sub rv" style={{ '--d': '.34s' }}>{details.join(', ')}</div>}
-        {nums.length > 0 && (
-          <div className="ov-nums">
-            {nums.map((n, i) => (
-              <div key={n.label} className="ov-num rv" style={{ '--d': `${0.42 + i * 0.08}s`, '--sc': n.color }}>
-                <b><CountUp value={n.val} delay={1000 + i * 100} /></b>
-                <span>{n.label}</span>
-              </div>
-            ))}
-          </div>
-        )}
-        {player.basePrice != null && <div className="ov-base rv" style={{ '--d': '.9s' }}><span>Base price</span><b>{formatCurrency(player.basePrice)}</b></div>}
-      </div>
-      <div className="ov-cd"><small>Bidding opens in</small><b>{Math.ceil(left)}s</b><i><s style={{ width: `${(left / seconds) * 100}%` }} /></i></div>
-      <div className="ov-bar"><i style={{ animationDuration: `${seconds}s` }} /></div>
-      <Wipe />
-    </div>
-  );
-}
+/* ───────────────────────── sold, unsold ───────────────────────── */
 
 /* sold or unsold result (fullscreen) */
 function ResultOverlay({ popup, onDismiss }) {
@@ -774,20 +703,9 @@ function ResultPopup({ popup, onDismiss }) {
   );
 }
 
-function AnnounceBanner({ seconds, onDone }) {
-  const left = useCountdown(seconds, onDone);
-  return (
-    <div className="vp-announce">
-      <div>Player announcement<small>Bidding opens shortly</small></div>
-      <b className="n">{Math.ceil(left)}s</b>
-      <i style={{ width: `${(left / seconds) * 100}%` }} />
-    </div>
-  );
-}
-
 /* ───────────────────────── presentation stage (before the auction, between players, paused) ───────────────────────── */
 
-/* full slide with the players still to come, shown a page at a time:
+/* full slide with the players still to come, shown a slot at a time:
    a round photo with the player's name beside it */
 function PlayersSlide({ list, from, total }) {
   return (
@@ -864,7 +782,7 @@ function PersonCard({ label, name, image, fit, delay }) {
   );
 }
 
-/* one full slide per team: logo, name, owner, icon player and purse */
+/* one full slide per team: logo, name, owner and icon player */
 function TeamSlide({ team: t, index, total }) {
   const tc = t.color || '#1e5bd8';
   const hasOwner = t.owner || t.ownerImage;
@@ -887,6 +805,33 @@ function TeamSlide({ team: t, index, total }) {
             {hasIcon && <PersonCard label="Icon player" name={t.iconPlayerName} image={t.iconPlayerImage} fit delay=".34s" />}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/* what every team still has left to spend; shown between players and while the auction is paused */
+function PurseSlide({ teams }) {
+  return (
+    <div className="slide">
+      <div className="h-line rv" style={{ '--d': '.05s' }}>Purse remaining</div>
+      <div className="pu-grid">
+        {teams.slice(0, 12).map((t, i) => {
+          const budget = t.budget ?? 0;
+          const left = t.remainingBudget ?? 0;
+          const pct = budget ? Math.max(0, Math.min(100, Math.round((left / budget) * 100))) : 0;
+          return (
+            <div className="pu-card rv" key={t._id} style={{ '--d': `${0.1 + i * 0.05}s`, '--tc': t.color || 'var(--gold)' }}>
+              <div className="vp-tlogo" style={{ background: t.color || 'var(--pn1)' }}>{t.logo ? <img src={t.logo} alt="" /> : t.shortName}</div>
+              <div className="pu-tx">
+                <b className={dv(t.name).trim()}>{t.name}</b>
+                <div className="pu-track"><i style={{ width: `${pct}%` }} /></div>
+                <small>{t.players?.length ?? 0} players, spent {formatCurrency(budget - left)}</small>
+              </div>
+              <div className="pu-amt">{formatCurrency(left)}</div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -922,24 +867,40 @@ function SponsorSlide({ s }) {
   );
 }
 
-/* the slides keep cycling forever; a wipe covers every change */
+/* The slides keep cycling forever; a wipe covers every change.
+
+   Before the auction starts, each round of the loop is:
+     auction slide (fullscreen only), all teams, one slide per team, ONE SLOT of players, partners
+   The next round repeats it with the next slot of players, and so on. The players still to come
+   are divided equally into slots (PLAYERS_PER_SLOT per slot at most).
+
+   Once the auction is running (between players, or paused) the loop is:
+     auction slide (fullscreen only), purse remaining of every team, partners */
 function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
   const mobile = useIsMobile();
+
+  const avail = pre ? players.filter(p => p.status === 'Available') : [];
+  const per = mobile ? 4 : PLAYERS_PER_SLOT;
+  const slotCount = avail.length ? Math.ceil(avail.length / per) : 0;
+  const size = slotCount ? Math.ceil(avail.length / slotCount) : 0;     // equal slots
+  const rounds = Math.max(1, slotCount);
+
   const slides = [];
-  if (fullscreen) slides.push({ t: 'id', ms: 11000 });
-  if (pre) {
-    const avail = players.filter(p => p.status === 'Available');
-    const per = mobile ? 4 : 8;          // more players fit when the header is gone
-    const shown = avail.slice(0, per * 5);                 // at most five pages
-    for (let i = 0; i < shown.length; i += per) slides.push({ t: 'players', from: i, list: shown.slice(i, i + per), total: avail.length, ms: 9500 });
-  }
-  if (pre && teams.length) {
-    slides.push({ t: 'teams', ms: 10000 });                                          // all teams on one slide
-    teams.forEach((tm, i) => slides.push({ t: 'team', team: tm, i, ms: 8000 }));     // then one slide per team
-  }
-  if (sponsors.length) {
-    slides.push({ t: 'partners', ms: 9000 });
-    sponsors.forEach(s => slides.push({ t: 'sp', s, ms: 7500 }));
+  for (let r = 0; r < rounds; r++) {
+    if (fullscreen) slides.push({ t: 'id', ms: 11000 });
+    if (pre && teams.length) {
+      slides.push({ t: 'teams', ms: 10000 });                                          // all teams on one slide
+      teams.forEach((tm, i) => slides.push({ t: 'team', team: tm, i, ms: 8000 }));     // then one slide per team
+    }
+    if (slotCount) {
+      const list = avail.slice(r * size, (r + 1) * size);
+      if (list.length) slides.push({ t: 'players', from: r * size, list, total: avail.length, ms: 9500 });
+    }
+    if (!pre && teams.length) slides.push({ t: 'purse', ms: 9000 });
+    if (sponsors.length) {
+      slides.push({ t: 'partners', ms: 9000 });
+      sponsors.forEach(s => slides.push({ t: 'sp', s, ms: 7500 }));
+    }
   }
   const n = slides.length;
   const [tick, setTick] = useState(0);
@@ -967,6 +928,7 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
         {cur.t === 'players' && <PlayersSlide list={cur.list} from={cur.from} total={cur.total} />}
         {cur.t === 'teams' && <TeamsSlide teams={teams} />}
         {cur.t === 'team' && <TeamSlide team={cur.team} index={cur.i} total={teams.length} />}
+        {cur.t === 'purse' && <PurseSlide teams={teams} />}
         {cur.t === 'partners' && <PartnersSlide sponsors={sponsors} />}
         {cur.t === 'sp' && <SponsorSlide s={cur.s} />}
       </div>
@@ -1072,14 +1034,12 @@ function ViewerMain({ token }) {
   const [unread, setUnread] = useState(0);
   const [installEvt, setInstallEvt] = useState(null);
 
-  const [intro, setIntro] = useState(null);
   const cinematic = fullscreen && (!CINEMA_NEEDS_POPOUT || isPopout);
   const cinemaRef = useRef(false);
   cinemaRef.current = cinematic;
   const loadedRef = useRef(false);
   const seenRef = useRef(new Set());
   const prevStatusRef = useRef(null);
-  const prevPlayerIdRef = useRef(null);
   const shownPopupRef = useRef(null);
 
   /* theme: persist + sync browser UI colour */
@@ -1131,10 +1091,6 @@ function ViewerMain({ token }) {
       const d = await api.getEventLive(token);
       const curr = d.currentSession;
       const st = v => String(v || '').toLowerCase();
-      const isNewPlayer = curr?.player?._id && curr.player._id !== prevPlayerIdRef.current;
-      if (loadedRef.current && isNewPlayer && !['sold', 'unsold'].includes(st(curr.status))) {
-        setIntro(curr.player);
-      }
       /* Results are read from the live session AND from the newest history entry, so the
          screen still appears when the server clears the session right after a sale. */
       const resultOf = it => (it?.player?._id && ['sold', 'unsold'].includes(st(it.status)))
@@ -1147,7 +1103,6 @@ function ViewerMain({ token }) {
         if (fresh) {
           cands.forEach(c => seenRef.current.add(c.key));
           const it = fresh.it;
-          setIntro(null);
           setPopup(st(it.status) === 'sold'
             ? { type: 'sold', player: it.player, price: it.currentBid, team: it.currentBidTeam, teamName: it.currentBidTeamName || it.currentBidTeam?.name }
             : { type: 'unsold', player: it.player, base: it.basePrice ?? it.player?.basePrice ?? it.currentBid });
@@ -1158,7 +1113,6 @@ function ViewerMain({ token }) {
       (d.history || []).forEach(h => { const r = resultOf(h); if (r) seenRef.current.add(r.key); });
       loadedRef.current = true;
       prevStatusRef.current = curr?.status ?? null;
-      prevPlayerIdRef.current = curr?.player?._id ?? null;
       setData(d);
       setLastUpdated(new Date());
       setError(null);
@@ -1359,7 +1313,6 @@ function ViewerMain({ token }) {
         {fullscreen && <Scene />}
 
         {popup && cinematic && <ResultOverlay key={`${popup.player._id}-${popup.type}`} popup={popup} onDismiss={() => setPopup(null)} />}
-        {intro && cinematic && !popup && <IntroOverlay key={intro._id} player={intro} seconds={ANNOUNCE_SECONDS} onDone={() => setIntro(null)} />}
 
         {fullscreen ? (
           /* no header in fullscreen: only a small floating bar (shows on hover) with exit, theme and live status */
@@ -1405,7 +1358,6 @@ function ViewerMain({ token }) {
                   <div className="vp-cap"><span style={{ color: roleColor, borderColor: roleColor }}>{p.role}</span><b className={dv(p.name).trim()}>{p.name}</b></div>
                 </div>
                 <div className="vp-info" key={`in-${p._id}`}>
-                  {intro?._id === p._id && !cinematic && !popup && <AnnounceBanner seconds={ANNOUNCE_SECONDS} onDone={() => setIntro(null)} />}
                   <div className="vp-id">
                     <span className="vp-role" style={{ color: roleColor }}>{p.role}</span>
                     <div className={`vp-name${dv(p.name)}`}>{p.name}</div>
