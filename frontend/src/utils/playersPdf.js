@@ -72,6 +72,99 @@ const DEFAULT_FIELDS = [
 const fieldsOf = (data) => (data.fields && data.fields.length ? data.fields : DEFAULT_FIELDS);
 const sizeFor = (n) => (n <= 8 ? 11 : n <= 11 ? 10 : n <= 14 ? 9 : 8);
 
+/* ───────────── choose which fields appear in the report ───────────── */
+
+/* The choice is remembered in this browser as the list of fields that were switched OFF,
+   so any field added to the form later is shown by default. */
+const STORE_KEY = 'pdf-report-hidden-fields';
+const readHidden = () => {
+  try { const v = JSON.parse(localStorage.getItem(STORE_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+};
+const saveHidden = (list) => { try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) { /* not saved */ } };
+const rememberedFields = (all) => {
+  const hidden = readHidden();
+  const shown = all.filter(f => !hidden.includes(f.key));
+  return shown.length ? shown : all;
+};
+
+const PICK_CSS = `
+.rpk-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(3,6,14,.7);font-family:'Segoe UI','Inter','Noto Sans Devanagari','Nirmala UI',Arial,sans-serif}
+.rpk-overlay *{box-sizing:border-box}
+.rpk{width:100%;max-width:460px;max-height:88vh;display:flex;flex-direction:column;background:#fff;color:#0b1b4d;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.45);overflow:hidden}
+.rpk-h{padding:16px 18px 10px}
+.rpk-h b{display:block;font-size:17px;line-height:1.4}
+.rpk-h span{display:block;margin-top:2px;font-size:12px;color:#566790;line-height:1.5}
+.rpk-tools{display:flex;align-items:center;gap:8px;padding:0 18px 10px}
+.rpk-tools button{border:1px solid #dde4f1;background:#f6f8fc;color:#0b1b4d;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+.rpk-tools button:hover{border-color:#0b1b4d}
+.rpk-count{margin-left:auto;font-size:12px;color:#566790;font-weight:600}
+.rpk-list{flex:1;overflow-y:auto;padding:4px 18px 10px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rpk-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid #dde4f1;border-radius:9px;cursor:pointer;font-size:13px;line-height:1.4;min-width:0}
+.rpk-item:hover{border-color:#0b1b4d}
+.rpk-item input{width:16px;height:16px;flex:none;accent-color:#0b1b4d}
+.rpk-item span{min-width:0;overflow-wrap:anywhere}
+.rpk-f{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid #dde4f1;background:#f6f8fc}
+.rpk-f button{border-radius:9px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;border:1px solid #dde4f1;background:#fff;color:#0b1b4d}
+.rpk-f button.go{background:#0b1b4d;border-color:#0b1b4d;color:#fff}
+.rpk-f button:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:420px){.rpk-list{grid-template-columns:1fr}}
+`;
+
+/* opens a small dialog; resolves with the chosen field keys, or null when cancelled */
+function pickFields(all) {
+  return new Promise((resolve) => {
+    const hidden = new Set(readHidden());
+    const el = document.createElement('div');
+    el.className = 'rpk-overlay';
+    el.innerHTML = `<style>${PICK_CSS}</style>
+      <div class="rpk" role="dialog" aria-modal="true" aria-label="Choose report fields">
+        <div class="rpk-h"><b>Choose fields for the PDF</b><span>Only the ticked fields become columns in the report.</span></div>
+        <div class="rpk-tools">
+          <button type="button" data-act="all">Select all</button>
+          <button type="button" data-act="none">Clear</button>
+          <span class="rpk-count"></span>
+        </div>
+        <div class="rpk-list">${all.map(f => `<label class="rpk-item"><input type="checkbox" data-key="${esc(f.key)}"${hidden.has(f.key) ? '' : ' checked'}><span>${esc(f.label)}</span></label>`).join('')}</div>
+        <div class="rpk-f"><button type="button" data-act="cancel">Cancel</button><button type="button" class="go" data-act="go">Export PDF</button></div>
+      </div>`;
+    document.body.appendChild(el);
+
+    const boxes = [...el.querySelectorAll('input[type=checkbox]')];
+    const go = el.querySelector('[data-act=go]');
+    const count = el.querySelector('.rpk-count');
+    const checked = () => boxes.filter(b => b.checked).map(b => b.dataset.key);
+    const refresh = () => {
+      const n = checked().length;
+      count.textContent = `${n} of ${boxes.length} selected`;
+      go.disabled = n === 0;
+    };
+    const finish = (result) => {
+      document.removeEventListener('keydown', onKey, true);
+      el.remove();
+      resolve(result);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); finish(null); } };
+    document.addEventListener('keydown', onKey, true);
+
+    el.addEventListener('change', refresh);
+    el.addEventListener('click', (e) => {
+      if (e.target === el) return finish(null);                       // click outside the dialog
+      const act = e.target.closest?.('[data-act]')?.dataset.act;
+      if (act === 'all') { boxes.forEach(b => { b.checked = true; }); refresh(); }
+      else if (act === 'none') { boxes.forEach(b => { b.checked = false; }); refresh(); }
+      else if (act === 'cancel') finish(null);
+      else if (act === 'go') {
+        const keys = checked();
+        if (!keys.length) return;
+        saveHidden(boxes.filter(b => !b.checked).map(b => b.dataset.key));
+        finish(keys);
+      }
+    });
+    refresh();
+    go.focus();
+  });
+}
+
 /* current value and the value given at registration, for one form field */
 function valuesFor(p, f) {
   const r = p.registration;
@@ -119,12 +212,24 @@ function imagesReady(el) {
   return Promise.race([Promise.all(waits), new Promise(r => setTimeout(r, 8000))]);
 }
 
-/* download the PDF */
-export async function exportPlayersPdf(data, onProgress) {
+/* download the PDF.
+   A dialog asks which fields to include. To skip it, pass options.fields = ['name', 'mobile', ...].
+   Returns the number of pages, or 0 when the dialog was cancelled. */
+export async function exportPlayersPdf(data, onProgress, options = {}) {
+  const all = fieldsOf(data);
+  let fields;
+  if (options.fields && options.fields.length) {
+    fields = all.filter(f => options.fields.includes(f.key));
+    if (!fields.length) fields = all;
+  } else {
+    const keys = await pickFields(all);
+    if (!keys) return 0;
+    fields = all.filter(f => keys.includes(f.key));
+  }
+
   await loadLibs();
   await loadFonts();
   const { jsPDF } = window.jspdf;
-  const fields = fieldsOf(data);
 
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-10000px;top:0;pointer-events:none;';
@@ -173,11 +278,14 @@ export async function exportPlayersPdf(data, onProgress) {
   }
 }
 
-/* fallback when the PDF tools cannot be loaded: a printable page, choose "Save as PDF" in the print window */
-export function printPlayersReport(data) {
+/* fallback when the PDF tools cannot be loaded: a printable page, choose "Save as PDF" in the print window.
+   It uses the fields last chosen in the export dialog (or options.fields when given). */
+export function printPlayersReport(data, options = {}) {
   const w = window.open('', '_blank');
   if (!w) throw new Error('Allow pop-ups for this site to print the report');
-  const fields = fieldsOf(data);
+  const all = fieldsOf(data);
+  let fields = options.fields && options.fields.length ? all.filter(f => options.fields.includes(f.key)) : rememberedFields(all);
+  if (!fields.length) fields = all;
   const rows = data.players.map((p, i) => rowHtml(p, i + 1, fields)).join('');
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(data.event.name)} registrations</title>
     <link rel="stylesheet" href="${FONT_HREF}"><style>${CSS}
