@@ -1,21 +1,19 @@
 /**
  * auctionBidCalculator.js
  * Single source of truth for bid maths. Pure functions, no DB access.
- * Used by /me (display), /bid and /bid-batch (enforcement) and the final check in /sold.
  *
- * Squad rule (Option B):
- *   - minPlayers: the squad a team MUST be able to complete. Purse is reserved only for this.
- *   - maxPlayers: the hard cap. A team at maxPlayers cannot bid. Above minPlayers nothing is reserved.
- *
- * Fields relied on: Team.{remainingBudget,minPlayers,maxPlayers,players},
- * Player.basePrice, AuctionEvent.minBidIncrement,
- * AuctionSession.{status,currentBid,currentBidTeam,basePrice}.
+ * Squad rule: purse is reserved only to reach minPlayers; maxPlayers is the hard cap.
+ * Category rule (optional per auction): a team may hold at most N players of a category.
+ *   - A team whose category is full cannot bid on a player of that category.
+ *   - The reserve only counts players the team is still allowed to buy.
+ * Roles without a cap (e.g. Wicket-Keeper) are unlimited.
  * Money is handled to 2 decimals. Bid amounts with more decimals are rejected, never rounded.
  */
 
-const r2 = (x) => Math.round(x * 100) / 100;      // removes 0.1 + 0.2 style drift
+const CAP_KEYS = { 'Batsman': 'batsman', 'Bowler': 'bowler', 'All-Rounder': 'allRounder' };
 
-/** Coerce to a non-negative amount with at most 2 decimals, or return null. */
+const r2 = (x) => Math.round(x * 100) / 100;
+
 function toMoney(v) {
   const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
   if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 1e12) return null;
@@ -23,13 +21,40 @@ function toMoney(v) {
   return Math.abs(n * 100 - cents) > 1e-6 ? null : cents / 100;
 }
 
-/** Sum of the n cheapest prices (n clamped to the pool size). */
-function cheapestSum(prices, n) {
-  const sorted = prices.map(p => p || 0).sort((a, b) => a - b);
-  return r2(sorted.slice(0, Math.max(0, n)).reduce((s, v) => s + v, 0));
+/** { Batsman: 4, ... } or null when capping is off. A blank cap means "no limit". */
+function getCaps(event) {
+  if (!event?.categoryCapEnabled) return null;
+  const caps = {};
+  for (const [role, key] of Object.entries(CAP_KEYS)) {
+    const v = event.categoryCaps?.[key];
+    if (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) caps[role] = Math.max(0, Math.floor(Number(v)));
+  }
+  return caps;
 }
 
-/** { min, max } for a team. A missing/invalid minPlayers means "same as max"; min can never exceed max. */
+/** [{ role }] -> { Batsman: 2, Bowler: 1 } */
+const countRoles = (players) => players.reduce((c, p) => { c[p.role] = (c[p.role] || 0) + 1; return c; }, {});
+
+/** How many more players of this role the team may take. */
+const categoryRoom = (caps, counts, role) =>
+  caps && caps[role] !== undefined ? Math.max(0, caps[role] - (counts[role] || 0)) : Infinity;
+
+/** Cheapest n players the team is allowed to take. pool = [{ price, role }] */
+function pickCheapest(pool, n, caps = null, counts = {}) {
+  const used = { ...counts };
+  let sum = 0, count = 0;
+  for (const p of [...pool].sort((a, b) => (a.price || 0) - (b.price || 0))) {
+    if (count >= n) break;
+    if (categoryRoom(caps, used, p.role) <= 0) continue;
+    used[p.role] = (used[p.role] || 0) + 1;
+    sum += p.price || 0;
+    count++;
+  }
+  return { sum: r2(sum), count };
+}
+
+const cheapestSum = (prices, n) => pickCheapest(prices.map(price => ({ price })), n).sum;
+
 function squadRules({ minPlayers, maxPlayers }) {
   const max = Math.max(0, Math.floor(Number(maxPlayers)) || 0);
   const m = Number(minPlayers);
@@ -38,54 +63,42 @@ function squadRules({ minPlayers, maxPlayers }) {
 }
 
 /**
- * How much a team may bid on ONE player while still being able to reach its minimum squad.
- *
- * @param {number}   a.remaining   team.remainingBudget
- * @param {number}   a.minPlayers  team.minPlayers
- * @param {number}   a.maxPlayers  team.maxPlayers
- * @param {number}   a.have        team.players.length
- * @param {number[]} a.poolPrices  basePrice of every OTHER eligible available player
- *                                 (the player being bid on must NOT be in this list)
+ * How much a team may bid on ONE player and still reach its minimum squad.
+ * pool = every OTHER available player as { price, role }
+ * counts = the team's current players per role, playerRole = role of the player on the block
  */
-function computeBidPower({ remaining, minPlayers, maxPlayers, have, poolPrices }) {
+function computeBidPower({ remaining, minPlayers, maxPlayers, have, pool, poolPrices = [], caps = null, counts = {}, playerRole }) {
+  const players = pool || poolPrices.map(price => ({ price }));
   const { min, max } = squadRules({ minPlayers, maxPlayers });
-  const needed = Math.max(0, max - have);                 // free slots up to the cap
-  const requiredMore = Math.max(0, min - have);           // players still needed to reach the minimum
-  if (needed === 0) {
-    return { min, max, needed, requiredMore: 0, requiredAfter: 0, slotsAfterThis: 0, reservedCount: 0, reserve: 0,
-             maxBid: 0, shortfallSlots: 0, notEnoughPlayers: false, poolSize: poolPrices.length };
-  }
-  const requiredAfter = Math.max(0, requiredMore - 1);    // minimum slots still open once THIS player is won
-  // Reserve the real cheapest prices left, not a flat guess. If the pool is too small only what exists
-  // can be reserved, otherwise the team would be locked out of a minimum it can never reach anyway.
-  const reservedCount = Math.min(requiredAfter, poolPrices.length);
-  const reserve = cheapestSum(poolPrices, reservedCount);
+  const needed = Math.max(0, max - have);
+  const requiredMore = Math.max(0, min - have);
+  const blocked = needed === 0 ? 'SQUAD_FULL'
+    : playerRole && categoryRoom(caps, counts, playerRole) <= 0 ? 'CATEGORY_FULL' : null;
+
+  // once this player is won, their category has one place less
+  const after = playerRole ? { ...counts, [playerRole]: (counts[playerRole] || 0) + 1 } : counts;
+  const requiredAfter = blocked ? 0 : Math.max(0, requiredMore - 1);
+  const { sum: reserve, count: reservedCount } = pickCheapest(players, requiredAfter, caps, after);
+
   return {
-    min, max, needed, requiredMore, requiredAfter,
-    slotsAfterThis: requiredAfter,                        // kept as an alias for older callers
+    min, max, needed, requiredMore, requiredAfter, blocked,
+    slotsAfterThis: requiredAfter,
     reservedCount, reserve,
-    maxBid: r2(Math.max(0, remaining - reserve)),
+    maxBid: blocked ? 0 : r2(Math.max(0, remaining - reserve)),
     shortfallSlots: requiredAfter - reservedCount,
-    notEnoughPlayers: requiredAfter > poolPrices.length,
-    poolSize: poolPrices.length,
+    notEnoughPlayers: reservedCount < requiredAfter,
+    poolSize: players.length,
   };
 }
 
-/** Configured increment; if an event has none (or 0) a bid must still beat the current one by the smallest unit. */
 const effectiveIncrement = (event) => { const i = toMoney(event?.minBidIncrement); return i && i > 0 ? i : 0.01; };
 
-/** Lowest legal amount for the next bid. */
 function computeNextBid({ session, event }) {
-  const inc = effectiveIncrement(event);
   if (!session.currentBidTeam) return Math.max(toMoney(session.basePrice) || 0, toMoney(session.currentBid) || 0);
-  return r2((toMoney(session.currentBid) || 0) + inc);
+  return r2((toMoney(session.currentBid) || 0) + effectiveIncrement(event));
 }
 
-/**
- * Full validation. Returns { ok:true, amount, nextBid, power } or { ok:false, status, code, message, details }.
- * Call it again inside the transaction with freshly read documents.
- */
-function validateBid({ amount, expectedCurrentBid, team, event, session, poolPrices }) {
+function validateBid({ amount, expectedCurrentBid, team, event, session, pool, poolPrices, counts, playerRole }) {
   const fail = (status, code, message, details = {}) => ({ ok: false, status, code, message, details });
 
   if (!session || !['Active', 'Paused'].includes(session.status)) return fail(409, 'NO_ACTIVE_SESSION', 'No player is on the block');
@@ -100,7 +113,6 @@ function validateBid({ amount, expectedCurrentBid, team, event, session, poolPri
       return fail(409, 'STALE_BID', 'The current bid has changed. Review the new price and bid again', { currentBid: session.currentBid });
     }
   }
-
   if (session.currentBidTeam && String(session.currentBidTeam) === String(team._id)) {
     return fail(409, 'SELF_BID', 'Your team already holds the highest bid');
   }
@@ -108,10 +120,15 @@ function validateBid({ amount, expectedCurrentBid, team, event, session, poolPri
   const remaining = r2(Number(team.remainingBudget));
   if (!Number.isFinite(remaining) || remaining < 0) return fail(500, 'BAD_PURSE', 'Team purse is invalid, contact the organiser');
 
+  const caps = getCaps(event);
   const power = computeBidPower({
-    remaining, minPlayers: team.minPlayers, maxPlayers: team.maxPlayers, have: team.players.length, poolPrices,
+    remaining, minPlayers: team.minPlayers, maxPlayers: team.maxPlayers, have: team.players.length,
+    pool, poolPrices, caps, counts, playerRole,
   });
-  if (power.needed === 0) return fail(409, 'SQUAD_FULL', 'Your squad is already full');
+  if (power.blocked === 'SQUAD_FULL') return fail(409, 'SQUAD_FULL', 'Your squad is already full');
+  if (power.blocked === 'CATEGORY_FULL') {
+    return fail(409, 'CATEGORY_FULL', `${team.name} already has the maximum ${caps[playerRole]} ${playerRole} players`);
+  }
 
   const nextBid = computeNextBid({ session, event });
   if (amt < nextBid) {
@@ -126,11 +143,9 @@ function validateBid({ amount, expectedCurrentBid, team, event, session, poolPri
   return { ok: true, amount: amt, nextBid, power };
 }
 
-/** Cheapest way to reach the minimum squad, for the portal's "how it is worked out" panel. */
-function computeCompletion({ remaining, needed, allPoolPrices }) {
-  const n = Math.min(needed, allPoolPrices.length);
-  const minToComplete = cheapestSum(allPoolPrices, n);
+function computeCompletion({ remaining, needed, allPoolPrices = [], pool, caps = null, counts = {} }) {
+  const minToComplete = pickCheapest(pool || allPoolPrices.map(price => ({ price })), needed, caps, counts).sum;
   return { minToComplete, spareAfterMinimum: r2(remaining - minToComplete) };
 }
 
-module.exports = { r2, toMoney, cheapestSum, squadRules, effectiveIncrement, computeBidPower, computeNextBid, computeCompletion, validateBid };
+module.exports = { CAP_KEYS, r2, toMoney, getCaps, countRoles, categoryRoom, pickCheapest, cheapestSum, squadRules, effectiveIncrement, computeBidPower, computeNextBid, computeCompletion, validateBid };
