@@ -81,9 +81,9 @@ export default function Events({ setPage }) {
           <p>Create and manage your cricket auction events</p>
         </div>
         <div className="page-actions">
-          <button className="btn btn-secondary" onClick={async () => {
+          {/* <button className="btn btn-secondary" onClick={async () => {
             try { const r = await api.seedDemo(); showToast(r.message); refreshEvents(); } catch (e) { showToast(e.message, 'error'); }
-          }}><Icon name="seed" size={16} /> Load demo</button>
+          }}><Icon name="seed" size={16} /> Load demo</button> */}
           <button className="btn btn-primary" onClick={openCreate}><Icon name="plus" size={16} /> New auction</button>
         </div>
       </div>
