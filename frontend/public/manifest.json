@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Cricket Auction",
-  "short_name": "Auction",
+  "name": "BidArena",
+  "short_name": "BidArena",
   "description": "Live cricket auction: team portal, player registration and viewer.",
   "start_url": "/?source=pwa",
   "scope": "/",
