@@ -6,7 +6,7 @@ import '../styles/teamportal.css';
 const KEY = 'team_token';
 const dv = t => (/[\u0900-\u097F]/.test(t || '') ? ' dv' : '');
 const initials = (n = '') => n.split(' ').map(w => w[0]).filter(Boolean).join('').slice(0, 2).toUpperCase();
-
+const CATEGORIES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
 function Avatar({ p }) {
   return <div className="tp-av">{p.imageUrl ? <img src={p.imageUrl} alt="" /> : initials(p.name)}</div>;
 }
@@ -19,6 +19,7 @@ export default function TeamPortal() {
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState('');
   const timer = useRef(null);
+  const [cat, setCat] = useState('All');
 
   useEffect(() => { document.title = 'Team portal'; }, []);
 
@@ -79,7 +80,11 @@ export default function TeamPortal() {
   const { team, event, purse, squad, bidPower: bp, live, upcoming } = data;
   const spentPct = purse.budget ? Math.min(100, Math.round((purse.spent / purse.budget) * 100)) : 0;
   const filled = squad.max ? Math.min(100, Math.round((squad.have / squad.max) * 100)) : 0;
-  const list = upcoming.filter(p => !q || p.name.toLowerCase().includes(q.toLowerCase()));
+  const limits = data.categories || [];      // [{ role, have, max }], only capped roles
+  const limitFor = role => limits.find(c => c.role === role);
+  const isRoleFull = role => { const c = limitFor(role); return !!c && c.have >= c.max; };
+  const liveRoleFull = !!live && isRoleFull(live.player.role);
+  const list = upcoming.filter(p => (cat === 'All' || p.role === cat) && (!q || p.name.toLowerCase().includes(q.toLowerCase())));
   const full = squad.needed === 0;                       // at maxPlayers: no more bids
   const minReached = (squad.requiredMore ?? 0) === 0;    // at or above minPlayers: no purse is held back
   const paused = live?.status === 'Paused';
@@ -115,8 +120,9 @@ export default function TeamPortal() {
                 <div className="tp-live-tags">
                   {paused ? <span className="tp-tag gold"><Icon name="pause" size={11} /> Auction paused</span>
                     : live.youLead ? <span className="tp-tag ok"><Icon name="check" size={12} stroke={3} /> You are leading</span>
-                    : live.canBid ? <span className="tp-tag ok"><Icon name="check" size={12} stroke={3} /> You can still bid{live.nextBid != null ? `, next bid ${formatCurrency(live.nextBid)}` : ''}</span>
-                    : <span className="tp-tag bad"><Icon name="alert" size={12} /> Above your highest bid</span>}
+                      : liveRoleFull ? <span className="tp-tag bad"><Icon name="alert" size={12} /> Your {live.player.role} places are full</span>
+                        : live.canBid ? <span className="tp-tag ok"><Icon name="check" size={12} stroke={3} /> You can still bid{live.nextBid != null ? `, next bid ${formatCurrency(live.nextBid)}` : ''}</span>
+                          : <span className="tp-tag bad"><Icon name="alert" size={12} /> Above your highest bid</span>}
                   {live.leadingTeam && !live.youLead && <span className="tp-tag"><Icon name="shield" size={12} /> Leading: {live.leadingTeam}</span>}
                 </div>
               </div>
@@ -135,11 +141,12 @@ export default function TeamPortal() {
         <section className="tp-grid">
           <div className="tp-card tp-hero">
             <div className="tp-k"><Icon name="target" size={15} /> Highest bid you can place now</div>
-            <div className="tp-v">{full ? 'Squad full' : formatCurrency(bp.maxBid)}</div>
+            <div className="tp-v">{full ? 'Squad full' : liveRoleFull ? 'Category full' : formatCurrency(bp.maxBid)}</div>
             <div className="tp-s">
               {full ? `Your squad has reached its maximum of ${squad.max}, no more bids are possible.`
-                : minReached ? `You have reached your minimum squad of ${squad.min}, so no purse is held back.`
-                : `Keeps enough purse to still reach your minimum squad (${bp.reservedSlots} more player${bp.reservedSlots === 1 ? '' : 's'}).`}
+                : liveRoleFull ? `You cannot bid on this player. You can still bid on categories with places left.`
+                  : minReached ? `You have reached your minimum squad of ${squad.min}, so no purse is held back.`
+                    : `Keeps enough purse to still reach your minimum squad (${bp.reservedSlots} more player${bp.reservedSlots === 1 ? '' : 's'}).`}
             </div>
           </div>
           <div className="tp-card">
@@ -155,7 +162,7 @@ export default function TeamPortal() {
             <div className="tp-s">
               {full ? 'Full'
                 : minReached ? `Minimum ${squad.min} reached, up to ${squad.needed} more allowed`
-                : `${squad.requiredMore} more needed (minimum ${squad.min})`}
+                  : `${squad.requiredMore} more needed (minimum ${squad.min})`}
             </div>
           </div>
         </section>
@@ -171,7 +178,7 @@ export default function TeamPortal() {
                 : 'Kept for the minimum squad (nothing, you are there already or this player gets you there)'}</span>
               <b>− {formatCurrency(bp.reserve)}</b>
             </div>
-            <div className="sum"><span>Highest bid you can place</span><b>{formatCurrency(full ? 0 : bp.maxBid)}</b></div>
+            <div className="sum"><span>Highest bid you can place</span><b>{formatCurrency(full || liveRoleFull ? 0 : bp.maxBid)}</b></div>
           </div>
           {!full && !minReached && (
             <>
@@ -187,6 +194,19 @@ export default function TeamPortal() {
           )}
         </section>
 
+        {limits.length > 0 && (
+          <section className="tp-card">
+            <div className="tp-h"><h2><Icon name="shield" size={20} /> Category limits</h2></div>
+            <div className="tp-calc">
+              {limits.map(c => (
+                <div key={c.role}>
+                  <span>{c.role}</span>
+                  <b style={{ color: c.have >= c.max ? 'var(--bad)' : undefined }}>{c.have} / {c.max}{c.have >= c.max ? ' (full)' : ''}</b>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
         {/* squad */}
         <section className="tp-card">
           <div className="tp-h"><h2><Icon name="shield" size={20} /> My squad</h2><span className="tp-tag">{squad.have} player{squad.have === 1 ? '' : 's'}</span></div>
@@ -212,7 +232,15 @@ export default function TeamPortal() {
               <input className="tp-search" placeholder="Search players" value={q} onChange={e => setQ(e.target.value)} aria-label="Search upcoming players" />
             </div>
           </div>
-          {list.length === 0 ? <div className="tp-empty"><Icon name={upcoming.length ? 'search' : 'checkCircle'} size={28} />{upcoming.length ? 'No player matches' : 'All players have been auctioned'}</div> : (
+          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginBottom: 12 }}>
+            {['All', ...CATEGORIES].map(c => (
+              <button key={c} type="button" className={`tp-tag${cat === c ? ' gold' : ''}`} aria-pressed={cat === c}
+                style={{ cursor: 'pointer', whiteSpace: 'nowrap' }} onClick={() => setCat(c)}>
+                {c} {c === 'All' ? upcoming.length : upcoming.filter(p => p.role === c).length}
+              </button>
+            ))}
+          </div>
+          {list.length === 0 ? <div className="tp-empty"><Icon name={upcoming.length ? 'search' : 'checkCircle'} size={28} />{upcoming.length ? 'No players match' : 'All players have been auctioned'}</div> : (
             <div className="tp-list">
               {list.map((p, i) => (
                 <div key={p._id} className="tp-row">
@@ -223,10 +251,10 @@ export default function TeamPortal() {
                   </div>
                   <div className="tp-row-e">
                     <b>{formatCurrency(p.basePrice)}</b>
-                    {full ? null : p.affordable
+                    {full ? null : isRoleFull(p.role) ? <span className="tp-tag bad">Category full</span> : p.affordable
                       ? <span className="tp-tag ok"><Icon name="check" size={11} stroke={3} /> In reach</span>
                       : <span className="tp-tag bad"><Icon name="x" size={11} stroke={3} /> Above your max</span>}
-                    {!q && i < 3 && <span className="tp-tag gold"><Icon name="trend" size={11} /> Next up</span>}
+                    {!q && cat === 'All' && i < 3 && <span className="tp-tag gold"><Icon name="trend" size={11} /> Next up</span>}
                   </div>
                 </div>
               ))}
