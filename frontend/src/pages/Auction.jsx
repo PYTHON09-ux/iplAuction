@@ -8,8 +8,11 @@ import '../styles/auction.css';
 const initials = (name = '') => name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const r2 = (x) => Math.round(x * 100) / 100;
+const CATEGORIES = ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'];
+const SHORT = { Batsman: 'Bat', Bowler: 'Bowl', 'All-Rounder': 'AR' };
 
 export default function Auction() {
+  const [queueCat, setQueueCat] = useState('All');
   const { teams, currentAuction, setCurrentAuction, activeEvent, showToast, refreshTeams } = useApp();
   const [availablePlayers, setAvailablePlayers] = useState([]);
   const [stepIdx, setStepIdx] = useState(0);          // which increment chip is selected (stays selected)
@@ -112,8 +115,8 @@ export default function Auction() {
       sessionRef.current = session;
       serverBidsRef.current = session?.bids?.length || 0;
       setCurrentAuction(session);
-      if (changedSession) loadPower(session._id);   // a player was started from somewhere else
-    } catch (e) {}
+      if (changedSession) { setPower({}); loadPower(session._id); }  // a player was started from somewhere else
+    } catch (e) { }
   };
 
   // one batch to the server. Network errors and 5xx are retried with the same requestId;
@@ -184,6 +187,7 @@ export default function Auction() {
         const session = await api.startAuction(playerId, evId);
         commit(session);
         serverBidsRef.current = 0;
+        setPower({});
         loadPower(session._id);
         setAnnounceAt(Date.now());
         setAvailablePlayers(ap => ap.filter(p => p._id !== playerId));
@@ -218,6 +222,7 @@ export default function Auction() {
     if (t._id === leadId) return { ok: false, label: 'Leading', maxBid, reserve, requiredAfter, slots, ready: !!p };
     if (slots <= 0) return { ok: false, label: 'Squad full', maxBid, reserve, requiredAfter, slots, ready: !!p };
     if (!p) return { ok: false, label: '…', maxBid, reserve, requiredAfter, slots, ready: false };   // limits still loading
+    if (p.blocked === 'CATEGORY_FULL') return { ok: false, label: `${SHORT[p.playerRole]} full`, maxBid, reserve, requiredAfter, slots, ready: true };
     if (bidAmount > maxBid) return { ok: false, label: 'Low funds', maxBid, reserve, requiredAfter, slots, ready: true };
     return { ok: true, label: formatCurrency(bidAmount), maxBid, reserve, requiredAfter, slots, ready: true };
   };
@@ -230,6 +235,11 @@ export default function Auction() {
     const amount = customAmt || stepAmount(cur);
     const { maxBid, reserve, requiredAfter, slots, ready } = teamInfo(team);
     if (slots <= 0) { showToast(`${team.name} already has a full squad`, 'error'); return false; }
+    const p = power[team._id];
+    if (p?.blocked === 'CATEGORY_FULL') {
+      showToast(`${team.shortName} already has the maximum ${p.playerRole} players`, 'error');
+      return false;
+    }
     if (team._id === cur.currentBidTeam?._id) { showToast(`${team.shortName} already holds the highest bid`, 'error'); return false; }
     if (!ready) { showToast('Loading team limits, try again in a moment', 'error'); return false; }
     if (amount > maxBid) {
@@ -361,7 +371,21 @@ export default function Auction() {
   };
 
   const roleColor = currentAuction?.player ? (ROLE_COLORS[currentAuction.player.role] || '#f59e0b') : '#f59e0b';
-  const filteredAvailable = availablePlayers.filter(p => !search || p.name.toLowerCase().includes(search.toLowerCase()));
+  const countIn = (cat) => availablePlayers.filter(p => p.role === cat).length;
+
+  //new line 
+  const filteredAvailable = availablePlayers
+    .filter(p => (queueCat === 'All' || p.role === queueCat) && (!search || p.name.toLowerCase().includes(search.toLowerCase())))
+    .sort((a, b) => CATEGORIES.indexOf(a.role) - CATEGORIES.indexOf(b.role));
+  const categoryTabs = (onPick) => (
+    <div className="a-steps" role="group" aria-label="Player category">
+      {['All', ...CATEGORIES].map(cat => (
+        <button key={cat} className={`a-step${queueCat === cat ? ' on' : ''}`} onClick={() => onPick(cat)}>
+          {cat} {cat === 'All' ? availablePlayers.length : countIn(cat)}
+        </button>
+      ))}
+    </div>
+  );
 
   // rendered inline (not as a nested component) so it never remounts while you click
   const confirmSheet = confirmAction && (() => {
@@ -417,6 +441,7 @@ export default function Auction() {
         </button>
       </div>
 
+      {categoryTabs(cat => { setQueueCat(cat); setShowQueue(true); })}
       <AnnounceBar startedAt={announceAt} active={!!currentAuction} />
 
       {currentAuction ? (
@@ -521,6 +546,12 @@ export default function Auction() {
                           </div>
                           <div className="a-team-bid">{isLead ? <><Icon name="check" size={12} stroke={3} /> Leading</> : info.ok ? `+ ${info.label}` : info.label}</div>
                           <div className="a-team-budget">{formatCurrency(t.remainingBudget)} left</div>
+                          {power[t._id]?.caps && (
+                            <div className="a-team-budget">
+                              {Object.entries(power[t._id].caps)
+                                .map(([role, max]) => `${SHORT[role]} ${power[t._id].counts[role] || 0}/${max}`).join('  ')}
+                            </div>
+                          )}
                         </button>
                       );
                     })}
@@ -611,11 +642,12 @@ export default function Auction() {
             <Icon name="search" size={16} />
             <input placeholder="Search players" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
+          {categoryTabs(setQueueCat)}
           <div className="a-plist">
             {filteredAvailable.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '36px 20px', color: 'var(--text3)' }}>
                 <Icon name="checkCircle" size={34} style={{ color: 'var(--green)', marginBottom: 8 }} />
-                <div style={{ fontSize: '.88rem' }}>{search ? 'No players match your search' : 'All players auctioned'}</div>
+                <div style={{ fontSize: '.88rem' }}>{search || queueCat !== 'All' ? 'No players match' : 'All players auctioned'}</div>
               </div>
             ) : filteredAvailable.map(p => {
               const rc = ROLE_COLORS[p.role] || '#64748b';

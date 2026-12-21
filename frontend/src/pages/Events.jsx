@@ -4,10 +4,10 @@ import { api, formatCurrency, buildFormData } from '../utils/api';
 import ImageUpload from '../components/ImageUpload';
 import Icon from '../components/Icon';
 
-const EMPTY_EVENT = { name: '', description: '', season: '', defaultTeamBudget: 8000000, defaultBasePrice: 100000, minBidIncrement: 10000, status: 'Draft' };
+const EMPTY_EVENT = { name: '', description: '', season: '', defaultTeamBudget: 8000000, defaultBasePrice: 100000, minBidIncrement: 10000, status: 'Draft', categoryCapEnabled: false, categoryCaps: { batsman: '', bowler: '', allRounder: '' } };
 
 // the only fields an auction form edits (nothing else is sent to the server)
-const EDITABLE = ['name', 'description', 'season', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement', 'status'];
+const EDITABLE = ['name', 'description', 'season', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement', 'status', 'categoryCapEnabled', 'categoryCaps'];
 const pickEditable = (src) => EDITABLE.reduce((o, k) => { o[k] = src?.[k] ?? EMPTY_EVENT[k]; return o; }, {});
 
 const Row = ({ label, value }) => (
@@ -189,6 +189,26 @@ export default function Events({ setPage }) {
                 <input type="number" inputMode="numeric" className="form-control" value={form.minBidIncrement} onChange={e => set('minBidIncrement', Number(e.target.value))} min="1000" step="1000" />
               </div>
             </div>
+
+            <div className="form-group">
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={!!form.categoryCapEnabled}
+                  onChange={e => set('categoryCapEnabled', e.target.checked)} />
+                Limit players per category in each team
+              </label>
+            </div>
+            {form.categoryCapEnabled && (
+              <div className="form-row-3">
+                {[['batsman', 'Max batsmen'], ['bowler', 'Max bowlers'], ['allRounder', 'Max all-rounders']].map(([key, label]) => (
+                  <div className="form-group" key={key}>
+                    <label>{label}</label>
+                    <input type="number" min="0" step="1" className="form-control" placeholder="No limit"
+                      value={form.categoryCaps?.[key] ?? ''}
+                      onChange={e => set('categoryCaps', { ...form.categoryCaps, [key]: e.target.value === '' ? '' : Number(e.target.value) })} />
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="form-group">
               <label>Status</label>
