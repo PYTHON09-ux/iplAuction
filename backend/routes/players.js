@@ -91,8 +91,8 @@ router.delete('/:id', auth, async (req, res) => {
 
     await player.deleteOne();
     res.json({
-      message: 'Player and associated registration deleted successfully',
-      registrationDeleted: !!registration,
+      message: 'Player deleted successfully',
+      // registrationDeleted: !!registration,
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
