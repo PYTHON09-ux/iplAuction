@@ -75,8 +75,8 @@ router.delete('/:id', auth, async (req, res) => {
     if (!player) return res.status(404).json({ error: 'Player not found' });
 
     // delete the registration this player came from, if there is one
-    const registration = await PlayerRegistration.findOne({ player: player._id });
-    if (registration) await registration.deleteOne();
+    // const registration = await PlayerRegistration.findOne({ player: player._id });
+    // if (registration) await registration.deleteOne();
 
     // delete the photo from Cloudinary
     if (player.imagePublicId) {
