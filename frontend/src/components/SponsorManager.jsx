@@ -66,6 +66,7 @@ export default function SponsorManager() {
           <option value="Title">Title sponsor</option>
           <option value="Associate">Associate sponsor</option>
           <option value="Partner">Partner</option>
+          <option value="Platinum">Platinum</option>
         </select>
         <input style={{ ...field, flex: '1 1 160px' }} type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] || null)} />
         <button onClick={add} disabled={busy} style={{ background: 'var(--accent)', color: '#000', border: 'none', borderRadius: 8, padding: '9px 16px', fontWeight: 800, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>

@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
 const sponsorSchema = new mongoose.Schema({
   auctionEvent: { type: mongoose.Schema.Types.ObjectId, ref: 'AuctionEvent', required: true, index: true },
   name: { type: String, required: true, trim: true },
-  tier: { type: String, enum: ['Title', 'Associate', 'Partner'], default: 'Partner' },
+  tier: { type: String, enum: ['Title', 'Associate', 'Partner', 'Platinum'], default: 'Partner' },
   order: { type: Number, default: 0 },
   image: { type: Buffer, select: false },   // served from GET /api/sponsors/:id/image
   imageType: { type: String, default: '' },
