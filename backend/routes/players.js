@@ -69,31 +69,39 @@ router.put('/:id', auth, uploadPlayer.single('image'), async (req, res) => {
 });
 
 // DELETE player (admin only)
+// DELETE player (admin only): keeps a full copy in the registration collection
 router.delete('/:id', auth, async (req, res) => {
   try {
     const player = await Player.findById(req.params.id);
     if (!player) return res.status(404).json({ error: 'Player not found' });
+    const p = player.toObject();
 
-    // delete the registration this player came from, if there is one
-    // const registration = await PlayerRegistration.findOne({ player: player._id });
-    // if (registration) await registration.deleteOne();
+    // use their registration if they have one, otherwise make one
+    const reg = (await PlayerRegistration.findOne({ player: p._id }))
+      || new PlayerRegistration({ auctionEvent: p.auctionEvent });
 
-    // delete the photo from Cloudinary
-    if (player.imagePublicId) {
-      await cloudinary.uploader.destroy(player.imagePublicId).catch(() => {});
-    }
+    // merge extra fields, the player's newer answers win
+    const answers = new Map((reg.toObject().answers || []).map(a => [a.key, a]));
+    (p.answers || []).forEach(a => answers.set(a.key, { key: a.key, label: a.label, value: a.value }));
 
-    // remove the player from the auction
-    await require('../models/AuctionEvent').updateOne(
-      { _id: player.auctionEvent },
-      { $pull: { players: player._id } }
-    );
-
-    await player.deleteOne();
-    res.json({
-      message: 'Player deleted successfully',
-      // registrationDeleted: !!registration,
+    const keys = ['name', 'role', 'mobile', 'email', 'battingStyle', 'bowlingStyle',
+      'nationality', 'age', 'jerseyNumber', 'stats', 'imageUrl', 'imagePublicId'];
+    keys.forEach(k => {
+      if (p[k] !== undefined && p[k] !== null && p[k] !== '') reg.set(k, p[k]);
     });
+    reg.set({ answers: [...answers.values()], status: 'Pending', player: null });
+
+    // inserted players may have no mobile number, so skip validation
+    await reg.save({ validateBeforeSave: false });
+
+    await require('../models/AuctionEvent').updateOne(
+      { _id: p.auctionEvent },
+      { $pull: { players: p._id } }
+    );
+    await player.deleteOne();
+
+    // the photo is NOT deleted from Cloudinary, the registration still uses it
+    res.json({ message: 'Player deleted successfully', registrationPreserved: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

@@ -58,6 +58,7 @@ async function createPlayer(reg, event, o = {}) {
     age: reg.age,
     jerseyNumber: reg.jerseyNumber,
     stats: { matches: num(s.matches), runs: num(s.runs), wickets: num(s.wickets), average: num(s.average) },
+    answers: reg.toObject().answers || [],
     imageUrl: reg.imageUrl,
     imagePublicId: reg.imagePublicId,
     auctionEvent: event._id,

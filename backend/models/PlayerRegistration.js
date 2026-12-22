@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
 const registrationSchema = new mongoose.Schema({
   auctionEvent: { type: mongoose.Schema.Types.ObjectId, ref: 'AuctionEvent', required: true, index: true },
   name: { type: String, required: true, trim: true },
-  mobile: { type: String, required: true },
+  mobile: { type: String, default: '' },
   role: { type: String, enum: ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'], required: true },
   battingStyle: { type: String, enum: ['Right-Hand', 'Left-Hand'], default: 'Right-Hand' },
   bowlingStyle: { type: String, default: 'Right-Arm' },
