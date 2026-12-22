@@ -63,8 +63,12 @@ const loadEvent = (session, team, s) => {
 /** Base prices of every other eligible player. The player on the block is excluded because
  *  winning them is exactly what the bid is for. Same pool rule the team portal uses. */
 async function loadPool(auctionEvent, excludePlayerId, s) {
-  const rows = await Player.find({ auctionEvent: auctionEvent ?? null, status: 'Available', _id: { $ne: excludePlayerId } })
-    .select('basePrice role').session(s).lean();
+  const rows = await Player.find({
+    auctionEvent: auctionEvent ?? null,
+    status: 'Available',
+    inAuction: { $ne: false },
+    _id: { $ne: excludePlayerId },
+  }).select('basePrice role').session(s).lean();
   return rows.map(p => ({ price: p.basePrice || 0, role: p.role }));
 }
 
@@ -106,11 +110,12 @@ router.get('/stats', async (req, res) => {
   try {
     const { auctionEvent } = req.query;
     const filter = auctionEvent ? { auctionEvent } : {};
+    const playerFilter = { ...filter, inAuction: { $ne: false } };
     const [total, sold, unsold, available, teams] = await Promise.all([
-      Player.countDocuments(filter),
-      Player.countDocuments({ ...filter, status: 'Sold' }),
-      Player.countDocuments({ ...filter, status: 'Unsold' }),
-      Player.countDocuments({ ...filter, status: 'Available' }),
+      Player.countDocuments(playerFilter),
+      Player.countDocuments({ ...playerFilter, status: 'Sold' }),
+      Player.countDocuments({ ...playerFilter, status: 'Unsold' }),
+      Player.countDocuments({ ...playerFilter, status: 'Available' }),
       Team.find(filter),
     ]);
     const totalBudgetSpent = teams.reduce((s, t) => s + (t.budget - t.remainingBudget), 0);
@@ -130,6 +135,7 @@ router.post('/start', auth, async (req, res) => {
     if (existing) return res.status(400).json({ error: 'An auction is already active. Close it first.' });
     const player = await Player.findById(playerId);
     if (!player) return res.status(404).json({ error: 'Player not found' });
+    if (player.inAuction === false) return res.status(400).json({ error: 'This player is not in the auction' });
     if (player.status !== 'Available') return res.status(400).json({ error: 'Player is not available for auction' });
     const session = new AuctionSession({ player: playerId, auctionEvent: auctionEvent || null, currentBid: player.basePrice, basePrice: player.basePrice, status: 'Active' });
     await session.save();

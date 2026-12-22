@@ -95,7 +95,7 @@ export default function Auction() {
         api.getPlayers({ ...params, status: 'Available' }),
         api.getCurrentAuction(params),
       ]);
-      setAvailablePlayers(ap);
+      setAvailablePlayers(ap.filter(p => p.inAuction !== false));
       sessionRef.current = session;
       serverBidsRef.current = session?.bids?.length || 0;
       setCurrentAuction(session);

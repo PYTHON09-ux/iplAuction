@@ -72,10 +72,11 @@ router.get('/me', teamAuth, async (req, res) => {
   try {
     const team = await Team.findById(req.access.team).populate('players', 'name role imageUrl soldPrice');
     if (!team) return res.status(404).json({ error: 'Team not found' });
-    const event = await AuctionEvent.findById(team.auctionEvent).select('name logo season defaultBasePrice minBidIncrement');
+    const event = await AuctionEvent.findById(team.auctionEvent)
+      .select('name logo season defaultBasePrice minBidIncrement categoryCapEnabled categoryCaps');
 
     const [available, session] = await Promise.all([
-      Player.find({ auctionEvent: team.auctionEvent, status: 'Available' })
+      Player.find({ auctionEvent: team.auctionEvent, status: 'Available', inAuction: { $ne: false } })
         .select('name role basePrice imageUrl battingStyle bowlingStyle age stats auctionOrder')
         .sort('auctionOrder createdAt'),
       AuctionSession.findOne({ auctionEvent: team.auctionEvent, status: { $in: ['Active', 'Paused'] } })
@@ -84,19 +85,24 @@ router.get('/me', teamAuth, async (req, res) => {
 
     const have = team.players.length;
     const liveId = session?.player?._id ? String(session.player._id) : null;
-    const allPrices = available.map(p => p.basePrice || 0);
-    // the player on the block is the one being bid on, so he is not part of the "others" a team must still afford
-    const otherPrices = available.filter(p => String(p._id) !== liveId).map(p => p.basePrice || 0);
+    const toPool = p => ({ price: p.basePrice || 0, role: p.role });
+    const allPool = available.map(toPool);
+    const otherPool = available.filter(p => String(p._id) !== liveId).map(toPool);
 
-    const pw = calc.computeBidPower({
-      remaining: team.remainingBudget, minPlayers: team.minPlayers, maxPlayers: team.maxPlayers, have, poolPrices: otherPrices,
+    const caps = calc.getCaps(event);
+    const counts = calc.countRoles(team.players);
+    const powerFor = playerRole => calc.computeBidPower({
+      remaining: team.remainingBudget, minPlayers: team.minPlayers, maxPlayers: team.maxPlayers,
+      have, pool: otherPool, caps, counts, playerRole,
     });
+
+    const pw = powerFor(session?.player?.role);
     const { needed, requiredMore, maxBid } = pw;
     const { minToComplete, spareAfterMinimum } = calc.computeCompletion({
-      remaining: team.remainingBudget, needed: requiredMore, allPoolPrices: allPrices,
+      remaining: team.remainingBudget, needed: requiredMore, pool: allPool, caps, counts,
     });
 
-    const sorted = [...allPrices].sort((a, b) => a - b);
+    const sorted = allPool.map(p => p.price).sort((a, b) => a - b);
     const spent = team.budget - team.remainingBudget;
     const squad = team.players.map(p => p.toObject()).sort((a, b) => (b.soldPrice || 0) - (a.soldPrice || 0));
 
@@ -113,7 +119,7 @@ router.get('/me', teamAuth, async (req, res) => {
         bids: session.bids.length,
         leadingTeam: session.currentBidTeamName || null,
         youLead,
-        canBid: session.status === 'Active' && !youLead && needed > 0 && maxBid >= nextBid,
+        canBid: session.status === 'Active' && !youLead && !pw.blocked && maxBid >= nextBid,
       };
     }
 
@@ -121,18 +127,14 @@ router.get('/me', teamAuth, async (req, res) => {
       team: { _id: team._id, name: team.name, shortName: team.shortName, color: team.color, logo: team.logo },
       event: event ? { name: event.name, logo: event.logo, season: event.season } : null,
       purse: { budget: team.budget, remaining: team.remainingBudget, spent },
-      squad: {
-        max: team.maxPlayers, min: pw.min, have,
-        needed,                       // free places up to the cap (0 = squad full)
-        requiredMore,                 // players still needed to reach the minimum squad
-        players: squad,
-      },
+      squad: { max: team.maxPlayers, min: pw.min, have, needed, requiredMore, players: squad },
+      categories: caps ? Object.entries(caps).map(([role, max]) => ({ role, have: counts[role] || 0, max })) : [],
       bidPower: {
         maxBid,
         reserve: pw.reserve,
-        reservedSlots: pw.reservedCount,      // minimum-squad places kept affordable after this player
-        baseForReserve: pw.reservedCount ? Math.round(pw.reserve / pw.reservedCount) : 0,   // average of those reserved prices
-        minToComplete,                        // cheapest way to reach the minimum squad from available players
+        reservedSlots: pw.reservedCount,
+        baseForReserve: pw.reservedCount ? Math.round(pw.reserve / pw.reservedCount) : 0,
+        minToComplete,
         spareAfterMinimum,
         availableCount: available.length,
         notEnoughPlayers: available.length < requiredMore,
@@ -140,7 +142,10 @@ router.get('/me', teamAuth, async (req, res) => {
         averageBase: sorted.length ? Math.round(sorted.reduce((s, v) => s + v, 0) / sorted.length) : 0,
       },
       live,
-      upcoming: available.map(p => ({ ...p.toObject(), affordable: needed > 0 && (p.basePrice || 0) <= maxBid })),
+      upcoming: available.map(p => {
+        const own = powerFor(p.role);
+        return { ...p.toObject(), affordable: !own.blocked && (p.basePrice || 0) <= own.maxBid };
+      }),
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

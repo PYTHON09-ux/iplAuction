@@ -52,6 +52,16 @@ export default function Players() {
     catch (e) { showToast(e.message, 'error'); }
   };
 
+  const toggleAuction = async (p) => {
+    const fd = new FormData();
+    fd.append('inAuction', String(p.inAuction === false));
+    try {
+      await api.updatePlayer(p._id, fd);
+      showToast(p.inAuction === false ? `${p.name} added to auction` : `${p.name} removed from auction`);
+      refreshPlayers(params());
+    } catch (e) { showToast(e.message, 'error'); }
+  };
+
 
   // Export what is on screen (current filters) as a PDF with every registration detail and the stats
   const handleExport = async () => {
@@ -153,7 +163,14 @@ export default function Players() {
                     {p.team.name}
                   </div>
                 )}
+
+
                 <div style={{ display: 'flex', gap: 6, marginTop: 12 }} onClick={e => e.stopPropagation()}>
+                  {p.status === 'Available' && (
+                    <button className="btn btn-secondary btn-sm" onClick={() => toggleAuction(p)}>
+                      {p.inAuction === false ? 'Add to auction' : 'Mark icon / owner'}
+                    </button>
+                  )}
                   {(p.status === 'Sold' || p.status === 'Unsold') && (
                     <button className="btn btn-secondary btn-sm" onClick={() => handleReset(p)}><Icon name="undo" size={14} /> Reset</button>
                   )}

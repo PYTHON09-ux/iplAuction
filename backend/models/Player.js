@@ -13,7 +13,7 @@ const playerSchema = new mongoose.Schema({
   nationality: { type: String, default: 'Indian' },
   age: { type: Number, default: 22 },
   jerseyNumber: { type: Number, default: null },
-
+  inAuction: { type: Boolean, default: true },
   answers: [{ key: String, label: String, value: String, _id: false }],
   
   stats: {

@@ -62,7 +62,7 @@ const statList = s => !s ? [] : [
 ].filter(Boolean);
 
 /* theme is shared by the page and by every screen drawn on top of it */
-const ThemeCtx = createContext({ theme: 'dark', toggle: () => {} });
+const ThemeCtx = createContext({ theme: 'dark', toggle: () => { } });
 function ThemeBtn({ className = 'vp-ibtn' }) {
   const { theme, toggle } = useContext(ThemeCtx);
   return (
@@ -1042,7 +1042,7 @@ function ViewerMain({ token }) {
 
   const rootRef = useRef(null);
   const [theme, setTheme] = useState(() => {
-    try { const t = localStorage.getItem('vp-theme'); if (t) return t; } catch {}
+    try { const t = localStorage.getItem('vp-theme'); if (t) return t; } catch { }
     return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   });
   const isPopout = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('popout') === '1';
@@ -1069,7 +1069,7 @@ function ViewerMain({ token }) {
 
   /* theme: persist + sync browser UI colour */
   useEffect(() => {
-    try { localStorage.setItem('vp-theme', theme); } catch {}
+    try { localStorage.setItem('vp-theme', theme); } catch { }
     let m = document.querySelector('meta[name=theme-color]');
     if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); }
     m.content = theme === 'light' ? '#ffffff' : '#131a28';
@@ -1152,7 +1152,7 @@ function ViewerMain({ token }) {
   const [sponsors, setSponsors] = useState([]);
   useEffect(() => {
     let alive = true;
-    const load = () => api.getSponsors({ token }).then(r => { if (alive) setSponsors(Array.isArray(r) ? r : []); }).catch(() => {});
+    const load = () => api.getSponsors({ token }).then(r => { if (alive) setSponsors(Array.isArray(r) ? r : []); }).catch(() => { });
     load();
     const id = setInterval(load, 60000);
     return () => { alive = false; clearInterval(id); };
@@ -1189,7 +1189,8 @@ function ViewerMain({ token }) {
     </div>
   );
 
-  const { event, teams, players, currentSession: sess, history, stats } = data;
+  const { event, teams, players: allPlayers, currentSession: sess, history, stats } = data;
+  const players = allPlayers.filter(x => x.inAuction !== false);
   const status = sess?.status;
   const done = status === 'Sold' || status === 'Unsold';
   const live = !!sess && !done;
@@ -1363,7 +1364,7 @@ function ViewerMain({ token }) {
               </div>
             </section>
             <section className="vp-strip" aria-label="Auction progress">
-              {[['Sold', stats.sold, 'var(--ok)'], ['Unsold', stats.unsold, 'var(--bad)'], ['Available', stats.available, 'var(--gold)'], ['Total', stats.total, 'var(--accent)']].map(([l, v, c]) => (
+              {[['Sold', count('Sold'), 'var(--ok)'], ['Unsold', count('Unsold'), 'var(--bad)'], ['Available', count('Available'), 'var(--gold)'], ['Total', players.length, 'var(--accent)']].map(([l, v, c]) => (
                 <div key={l} className="vp-stat" style={{ '--c': c }}><b>{v}</b><span>{l}</span></div>
               ))}
             </section>
