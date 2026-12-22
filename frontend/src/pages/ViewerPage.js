@@ -390,6 +390,14 @@ const CSS = `
 .vp.fs .pu-tx b{font-size:clamp(14px,1.5vw,24px)}
 .vp.fs .pu-amt{font-size:clamp(1.8rem,3.4vw,4.2rem)}
 
+/* full view slides: last result (sold / unsold) and auction paused */
+.fv{position:absolute;inset:0;z-index:2;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);text-align:left}
+.fv.unsold .res-title{color:var(--bad)}
+.fv.unsold .res-price{font-size:clamp(2.2rem,4.8vw,5.6rem);border-bottom-color:var(--bad)}
+.ps-slide .ps-icon{justify-content:center}
+.ps-slide .ps-player{background:var(--bc-card);border-color:var(--bc-line);text-align:center}
+.ps-slide .ps-player small{color:var(--bc-muted)}
+
 @media (max-width:860px){
   .tm-grid{grid-template-columns:1fr}
   .tm-right .person-ph,.vp.fs .tm-right .person-ph{width:84px;height:84px}
@@ -586,6 +594,12 @@ const CSS = `
   .ov .pnwrap{min-height:0;clip-path:polygon(0 0,100% 0,100% 94%,0 100%)}
   .ov .pn{clip-path:polygon(0 0,100% 0,100% 92.5%,0 98.5%)}
   .ov-body{padding:14px 18px;justify-content:flex-start;overflow:hidden;gap:10px}
+  .fv{grid-template-columns:1fr;grid-template-rows:minmax(0,38%) minmax(0,62%)}
+  .fv .pnwrap{min-height:0;clip-path:polygon(0 0,100% 0,100% 94%,0 100%)}
+  .fv .pn{clip-path:polygon(0 0,100% 0,100% 92.5%,0 98.5%)}
+  .fv .res-title{font-size:clamp(3rem,16vw,4.4rem)}
+  .fv .res-price{font-size:clamp(2.6rem,13vw,4rem)}
+  .fv .res-team span{font-size:clamp(1.6rem,8vw,2.4rem)}
   /* fullscreen on a phone keeps a one-screen layout */
   .vp.fs{height:100dvh;overflow:hidden}
   .vp.fs .vp-main{display:grid;flex:1;padding:6px 12px 10px}
@@ -874,9 +888,10 @@ function SponsorSlide({ s }) {
    The next round repeats it with the next slot of players, and so on. The players still to come
    are divided equally into slots (PLAYERS_PER_SLOT per slot at most).
 
-   Once the auction is running (between players, or paused) the loop is:
-     auction slide (fullscreen only), purse remaining of every team, partners */
-function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
+   Once the auction is running and no player is on the block, the loop starts with a FULL VIEW
+   slide (AUCTION PAUSED, or the last SOLD / UNSOLD result) and then goes on with:
+     auction slide, purse remaining of every team, partners */
+function Deck({ event, sponsors, teams, players, pre, fullscreen, lead }) {
   const mobile = useIsMobile();
 
   const avail = pre ? players.filter(p => p.status === 'Available') : [];
@@ -887,7 +902,8 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
 
   const slides = [];
   for (let r = 0; r < rounds; r++) {
-    if (fullscreen) slides.push({ t: 'id', ms: 11000 });
+    if (lead) slides.push({ t: lead.t, lead, ms: 9000 });               // paused / last result, full view
+    if (fullscreen || lead) slides.push({ t: 'id', ms: 11000 });
     if (pre && teams.length) {
       slides.push({ t: 'teams', ms: 10000 });                                          // all teams on one slide
       teams.forEach((tm, i) => slides.push({ t: 'team', team: tm, i, ms: 8000 }));     // then one slide per team
@@ -924,6 +940,8 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
     <div className="deck" style={{ '--base': wipe ? '.55s' : '.05s' }}>
       {wipe > 0 && <Wipe key={wipe} />}
       <div className="slide-wrap" key={shown} style={{ display: 'contents' }}>
+        {cur.t === 'pause' && <PauseSlide player={cur.lead.player} bid={cur.lead.bid} teamName={cur.lead.teamName} />}
+        {cur.t === 'result' && <ResultSlide last={cur.lead.last} />}
         {cur.t === 'id' && <IdentitySlide event={event} players={players} teams={teams} />}
         {cur.t === 'players' && <PlayersSlide list={cur.list} from={cur.from} total={cur.total} />}
         {cur.t === 'teams' && <TeamsSlide teams={teams} />}
@@ -941,71 +959,78 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen }) {
   );
 }
 
-/* left panel: the last sold or unsold player stays on screen */
-function ResultSide({ last }) {
+/* full view slide: the last sold or unsold player (stays in the loop until the next player is on the block) */
+function ResultSlide({ last }) {
   const sold = last.status === 'Sold';
   const team = last.currentBidTeam;
+  const teamName = last.currentBidTeamName || team?.name || team?.shortName;
   const base = last.basePrice ?? last.player?.basePrice;
+  const player = last.player || {};
+  const tc = team?.color || '#1e5bd8';
+  const vars = sold
+    ? { '--tc': tc, '--pn1': `color-mix(in srgb, ${tc} 62%, #060b1c)`, '--pn2': `color-mix(in srgb, ${tc} 28%, #060b1c)` }
+    : { '--tc': '#c8283c', '--pn1': '#3a0f19', '--pn2': '#141a30' };
   return (
-    <div className="pnwrap"><div className="pn col">
-      <div className="rs-kick rv" style={{ '--d': '.05s' }}><span className="dot" style={{ background: 'var(--gold)', boxShadow: 'none' }} />Last result</div>
-      <div className="rs-photo rv" style={{ '--d': '.12s' }}>{last.player?.imageUrl ? <img src={last.player.imageUrl} alt="" /> : <Mono name={last.player?.name} />}</div>
-      <div className={`rs-name rv${dv(last.player?.name)}`} style={{ '--d': '.2s' }}>{last.player?.name}</div>
-      <div className={`rs-badge ${sold ? 'sold' : 'unsold'} rv`} style={{ '--d': '.26s' }}>{sold ? 'SOLD' : 'UNSOLD'}</div>
-      {sold ? (
-        <>
-          <div className="rs-team rv" style={{ '--d': '.32s' }}>
-            <div className="vp-tlogo" style={{ background: team?.color || '#172038' }}>{team?.logo ? <img src={team.logo} alt="" /> : team?.shortName}</div>
-            <b className={dv(team?.name).trim()}>{team?.name || team?.shortName}</b>
-          </div>
-          <div className="rs-price rv" style={{ '--d': '.38s' }}>{formatCurrency(last.currentBid)}</div>
-        </>
-      ) : (
-        <div className="rs-sub rv" style={{ '--d': '.32s' }}>No bids received{base != null ? `, base price ${formatCurrency(base)}` : ''}</div>
-      )}
-    </div></div>
+    <div className={`fv ${sold ? 'sold' : 'unsold'}`} style={vars}>
+      <div className="pnwrap"><div className="pn"><PlayerPhoto player={player} color="#fff" /></div></div>
+      <div className="ov-body">
+        <div className="res-title rv" style={{ '--d': '.05s' }}>{sold ? 'SOLD' : 'UNSOLD'}</div>
+        <i className="rule rv" style={{ '--d': '.12s' }} />
+        <div className={`ov-name rv${dv(player.name)}`} style={{ '--d': '.18s', fontSize: 'clamp(2.2rem,5vw,5.6rem)' }}>{player.name}</div>
+        {sold ? (
+          <>
+            <div className="res-to rv" style={{ '--d': '.28s' }}>Sold to</div>
+            <div className="res-team rv" style={{ '--d': '.34s' }}>
+              <div className="vp-tlogo" style={{ background: team?.color || '#172038' }}>{team?.logo ? <img src={team.logo} alt="" /> : team?.shortName}</div>
+              <span className={dv(teamName).trim()}>{teamName}</span>
+            </div>
+            <div className="res-lbl rv" style={{ '--d': '.44s' }}>Final price</div>
+            <div className="res-price rv" style={{ '--d': '.5s' }}>{formatCurrency(last.currentBid)}</div>
+            {team?.remainingBudget != null && <div className="res-sub rv" style={{ '--d': '.6s' }}>Purse left {formatCurrency(team.remainingBudget)}</div>}
+          </>
+        ) : (
+          <>
+            <div className="res-sub rv" style={{ '--d': '.28s' }}>No team placed a bid</div>
+            {base != null && <div className="res-lbl rv" style={{ '--d': '.36s' }}>Base price</div>}
+            {base != null && <div className="res-price rv" style={{ '--d': '.42s' }}>{formatCurrency(base)}</div>}
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
-/* left panel while the auction is paused */
-function PauseSide({ player, bid, teamName }) {
+/* full view slide while the auction is paused */
+function PauseSlide({ player, bid, teamName }) {
   return (
-    <div className="pnwrap"><div className="pn col">
-      <div className="rs-kick rv" style={{ '--d': '.05s' }}><span className="dot" style={{ background: 'var(--gold)', boxShadow: 'none' }} />Live auction</div>
-      <div className="ps-icon rv" style={{ '--d': '.12s' }} aria-hidden="true"><i /><i /></div>
-      <div className="ps-title rv" style={{ '--d': '.2s' }}>Auction paused</div>
-      <i className="rule rv" style={{ '--d': '.26s' }} />
-      <div className="rs-sub rv" style={{ '--d': '.32s' }}>We will be back shortly</div>
+    <div className="slide ps-slide">
+      <div className="ps-icon rv" style={{ '--d': '.05s' }} aria-hidden="true"><i /><i /></div>
+      <div className="ps-title rv" style={{ '--d': '.12s' }}>Auction paused</div>
+      <i className="rule rv" style={{ '--d': '.2s' }} />
+      <div className="id-desc rv" style={{ '--d': '.26s' }}>We will be back shortly</div>
       {player && (
-        <div className="ps-player rv" style={{ '--d': '.4s' }}>
+        <div className="ps-player rv" style={{ '--d': '.34s' }}>
           <small>On the block</small>
           <b className={dv(player.name).trim()}>{player.name}</b>
           {bid != null && teamName && <span>{formatCurrency(bid)}, {teamName}</span>}
         </div>
       )}
-    </div></div>
+    </div>
   );
 }
 
-/* the stage that fills the page whenever no player is being bid for */
+/* the stage that fills the page whenever no player is being bid for.
+   While paused, or after a player was sold / unsold, the loop opens with a full view slide. */
 function Stage({ event, sponsors, teams, players, stats, last, fullscreen, paused, player, bid, teamName, pre }) {
-  const mode = paused ? 'pause' : last && !pre ? 'result' : 'none';
-  const split = mode !== 'none';
-  let vars;
-  if (mode === 'result') {
-    const tc = last.currentBidTeam?.color || '#1e5bd8';
-    vars = last.status === 'Sold'
-      ? { '--pn1': `color-mix(in srgb, ${tc} 62%, #060b1c)`, '--pn2': `color-mix(in srgb, ${tc} 28%, #060b1c)` }
-      : { '--pn1': '#3a0f19', '--pn2': '#141a30' };
-  }
+  const lead = paused
+    ? { t: 'pause', player, bid, teamName }
+    : last && !pre ? { t: 'result', last } : null;
   const label = paused ? 'Auction paused' : pre ? 'Auction starts soon' : 'Next player coming up';
   return (
-    <div className={`stg${split ? ' split' : ''}`} style={vars}>
+    <div className="stg">
       <Scene />
       <div className="stg-top"><span className="stg-pill"><span className="dot" style={{ background: 'var(--gold)', boxShadow: 'none' }} />{label}</span></div>
-      {mode === 'pause' && <PauseSide player={player} bid={bid} teamName={teamName} />}
-      {mode === 'result' && <ResultSide last={last} />}
-      <Deck event={event} sponsors={sponsors} teams={teams} players={players} pre={pre} fullscreen={fullscreen} />
+      <Deck event={event} sponsors={sponsors} teams={teams} players={players} pre={pre} fullscreen={fullscreen} lead={lead} />
     </div>
   );
 }
