@@ -128,7 +128,15 @@ router.get('/me', teamAuth, async (req, res) => {
       event: event ? { name: event.name, logo: event.logo, season: event.season } : null,
       purse: { budget: team.budget, remaining: team.remainingBudget, spent },
       squad: { max: team.maxPlayers, min: pw.min, have, needed, requiredMore, players: squad },
-      categories: caps ? Object.entries(caps).map(([role, max]) => ({ role, have: counts[role] || 0, max })) : [],
+      categories: ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper'].map(role => {
+        const max = caps?.[role] ?? null;          // null = no limit
+        const have = counts[role] || 0;
+        return {
+          role, have, max,
+          left: max === null ? null : Math.max(0, max - have),
+          available: available.filter(p => p.role === role).length,
+        };
+      }),
       bidPower: {
         maxBid,
         reserve: pw.reserve,
@@ -137,7 +145,7 @@ router.get('/me', teamAuth, async (req, res) => {
         minToComplete,
         spareAfterMinimum,
         availableCount: available.length,
-        notEnoughPlayers: available.length < requiredMore,
+        notEnoughPlayers: calc.pickCheapest(otherPool, pw.requiredAfter, caps, counts).count < pw.requiredAfter,
         cheapestBase: sorted[0] ?? 0,
         averageBase: sorted.length ? Math.round(sorted.reduce((s, v) => s + v, 0) / sorted.length) : 0,
       },
