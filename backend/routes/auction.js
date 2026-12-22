@@ -243,7 +243,7 @@ router.post('/sold', auth, async (req, res) => {
       const { min } = calc.squadRules(team);
       const requiredMore = Math.max(0, min - team.players.length);
       const pool = await loadPool(team.auctionEvent, player._id, s);
-      const reserve = calc.pickCheapest(pool, requiredMore, caps, counts).sum;
+      const reserve = calc.reserveFor(pool, requiredMore, caps, counts).sum;
       if (team.remainingBudget < reserve - 0.005) {
         throw new AuctionError(409, `${team.name} could not reach its minimum squad of ${min} after this sale. Undo the bid or lower the price`,
           'SQUAD_NOT_COMPLETABLE', { remainingAfter: team.remainingBudget, minToComplete: reserve, minPlayers: min });

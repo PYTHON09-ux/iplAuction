@@ -78,7 +78,7 @@ function computeBidPower({ remaining, minPlayers, maxPlayers, have, pool, poolPr
   // once this player is won, their category has one place less
   const after = playerRole ? { ...counts, [playerRole]: (counts[playerRole] || 0) + 1 } : counts;
   const requiredAfter = blocked ? 0 : Math.max(0, requiredMore - 1);
-  const { sum: reserve, count: reservedCount } = pickCheapest(players, requiredAfter, caps, after);
+  const { sum: reserve, count: reservedCount } = reserveFor(players, requiredAfter, caps, after);
 
   return {
     min, max, needed, requiredMore, requiredAfter, blocked,
@@ -144,8 +144,29 @@ function validateBid({ amount, expectedCurrentBid, team, event, session, pool, p
 }
 
 function computeCompletion({ remaining, needed, allPoolPrices = [], pool, caps = null, counts = {} }) {
-  const minToComplete = pickCheapest(pool || allPoolPrices.map(price => ({ price })), needed, caps, counts).sum;
+const minToComplete = reserveFor(pool || allPoolPrices.map(price => ({ price })), needed, caps, counts).sum;
   return { minToComplete, spareAfterMinimum: r2(remaining - minToComplete) };
 }
 
-module.exports = { CAP_KEYS, r2, toMoney, getCaps, countRoles, categoryRoom, pickCheapest, cheapestSum, squadRules, effectiveIncrement, computeBidPower, computeNextBid, computeCompletion, validateBid };
+// new code 
+const PRIORITY = ['All-Rounder', 'Batsman', 'Bowler', 'Wicket-Keeper'];
+
+/** Fill n slots category by category in priority order, cheapest players inside each category. */
+function pickByPriority(pool, n, caps = null, counts = {}) {
+  let sum = 0, count = 0;
+  for (const role of PRIORITY) {
+    if (count >= n) break;
+    const room = Math.min(categoryRoom(caps, counts, role), n - count);
+    const prices = pool.filter(p => p.role === role).map(p => p.price || 0)
+      .sort((a, b) => a - b).slice(0, room);
+    sum += prices.reduce((a, b) => a + b, 0);
+    count += prices.length;
+  }
+  return { sum: r2(sum), count };
+}
+
+// use priority fill when capping is on, plain cheapest when it is off
+const reserveFor = (pool, n, caps, counts) =>
+  caps ? pickByPriority(pool, n, caps, counts) : pickCheapest(pool, n, caps, counts);
+
+module.exports = { CAP_KEYS, r2, toMoney, getCaps, countRoles, categoryRoom, pickCheapest, cheapestSum, squadRules, effectiveIncrement, computeBidPower, computeNextBid, computeCompletion, validateBid, pickCheapest, pickByPriority, reserveFor };
