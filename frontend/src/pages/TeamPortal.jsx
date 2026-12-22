@@ -196,12 +196,17 @@ export default function TeamPortal() {
 
         {limits.length > 0 && (
           <section className="tp-card">
-            <div className="tp-h"><h2><Icon name="shield" size={20} /> Category limits</h2></div>
+            <div className="tp-h"><h2><Icon name="shield" size={20} /> Players by category</h2></div>
             <div className="tp-calc">
               {limits.map(c => (
                 <div key={c.role}>
-                  <span>{c.role}</span>
-                  <b style={{ color: c.have >= c.max ? 'var(--bad)' : undefined }}>{c.have} / {c.max}{c.have >= c.max ? ' (full)' : ''}</b>
+                  <span>
+                    {c.role}: {c.max == null ? 'no limit' : c.left === 0 ? 'full' : `can take ${c.left} more`}
+                    {` · ${c.available} still available`}
+                  </span>
+                  <b style={{ color: c.left === 0 ? 'var(--bad)' : undefined }}>
+                    {c.have}{c.max != null ? ` / ${c.max}` : ''}
+                  </b>
                 </div>
               ))}
             </div>
