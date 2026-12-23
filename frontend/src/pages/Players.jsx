@@ -7,7 +7,7 @@ import PlayersReportOptions from '../components/PlayersReportOptions';
 
 export default function Players() {
 
-  const { players, refreshPlayers, activeEvent, showToast } = useApp();
+  const { players, refreshPlayers, activeEvent, showToast, teams, refreshTeams } = useApp();
   const [filter, setFilter] = useState('All');
   const [roleFilter, setRoleFilter] = useState('All');
   const [search, setSearch] = useState('');
