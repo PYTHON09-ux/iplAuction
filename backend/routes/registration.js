@@ -432,7 +432,7 @@ router.get('/admin/:eventId/export', auth, async (req, res) => {
     const rows = players.map(p => ({
       _id: p._id,
       answers: (p.answers || []).map(a => ({ key: a.key, label: a.label, value: a.value })),
-      name: p.name, role: p.role, status: p.status, basePrice: p.basePrice, soldPrice: p.soldPrice,
+      name: p.name, role: p.role, status: p.status, inAuction: p.inAuction, basePrice: p.basePrice, soldPrice: p.soldPrice,
       team: p.team ? p.team.name : '', imageUrl: p.imageUrl, age: p.age, jerseyNumber: p.jerseyNumber,
       battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, nationality: p.nationality,
       stats: p.stats || {},
