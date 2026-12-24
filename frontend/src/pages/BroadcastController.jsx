@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../utils/api';
+import { useApp } from '../context/AppContext';
 import { broadcastApi } from '../utils/broadcastApi';
 
 /* Admin page: decide what the big screen (the viewer page) shows.
@@ -32,8 +33,12 @@ const h3 = { margin: '0 0 4px', fontSize: '1.02rem', fontWeight: 700 };
 const hint = { margin: '0 0 14px', color: 'var(--text3)', fontSize: '0.84rem', lineHeight: 1.5 };
 
 export default function BroadcastController({ token: tokenProp }) {
+  const { activeEvent } = useApp();          // the auction chosen in the sidebar
   const [events, setEvents] = useState([]);
-  const [eventId, setEventId] = useState(() => { try { return localStorage.getItem('bc-event') || ''; } catch (e) { return ''; } });
+  const [eventId, setEventId] = useState(() => {
+    if (activeEvent?._id) return activeEvent._id;
+    try { return localStorage.getItem('bc-event') || ''; } catch (e) { return ''; }
+  });
   const [bc, setBc] = useState(null);
   const [live, setLive] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -257,7 +262,7 @@ export default function BroadcastController({ token: tokenProp }) {
           {bc?.auctioneerCode && <button className="btn btn-secondary btn-sm" onClick={() => copy(bc.auctioneerCode, 'Code')}>Copy code</button>}
           <button className="btn btn-secondary btn-sm" onClick={makeCode}>{bc?.auctioneerCode ? 'Replace code' : 'Create code'}</button>
         </div>
-        <LinkRow label="Auctioneer link" url={`${origin}/viewer/AUCTIONEER`} onCopy={copy} />
+        <LinkRow label="Auctioneer link" url={`${origin}/viewer/AUCTDESK`} onCopy={copy} />
       </div>
 
       <div style={card}>

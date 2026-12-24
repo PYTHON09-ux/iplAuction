@@ -1596,7 +1596,7 @@ function ViewerOrRegister({ token }) {
 export default function ViewerPage({ token }) {
   const t = String(token || '').toUpperCase();
   if (t === 'TEAMPORT' || t === 'TEAM') return <TeamPortal />;
-  if (t === 'AUCTIONEER') return <AuctioneerPortal />;
+  if (t === 'AUCTDESK') return <AuctioneerPortal />;
   if (/^REGISTER-/.test(t)) return <RegisterPage token={t.replace(/^REGISTER-/, '')} />;
   return <ViewerOrRegister token={token} />;
 }

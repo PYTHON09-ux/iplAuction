@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, formatCurrency, ROLE_COLORS } from '../utils/api';
 import { broadcastApi } from '../utils/broadcastApi';
 
-/* Auctioneer desk, opened at /viewer/AUCTIONEER and signed in with the auctioneer code.
+/* Auctioneer desk, opened at /viewer/AUCTDESK and signed in with the auctioneer code.
    It shows the player on the block, every bid, and for each team whether it is still in or out. */
 
 const SESSION_KEY = 'auc-desk-session';

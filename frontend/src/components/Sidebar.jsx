@@ -6,7 +6,7 @@ const ITEMS = [
   { id: 'dashboard', icon: 'dashboard', label: 'Dashboard' },
   { id: 'events', icon: 'trophy', label: 'Auctions' },
   { section: 'Broadcast' },
-  { id: 'live', icon: 'live', label: 'Live Screen' },
+  { id: 'broadcast', icon: 'live', label: 'Live Screen' },
   { id: 'auction', icon: 'live', label: 'Live Auction' },
   { section: 'Manage' },
   { id: 'players', icon: 'user', label: 'Players' },
