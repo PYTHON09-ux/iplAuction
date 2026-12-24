@@ -64,11 +64,11 @@ function Slot({ title, hint, shape, existingUrl, file, removed, onPick, onRemove
 export default function TeamMediaFields({ team, values = {}, onChange }) {
   const [errs, setErrs] = useState({});
   const set = (patch) => onChange({ ...values, ...patch });
-  const iconName = values.iconPlayerName ?? team?.iconPlayerName ?? '';
+ 
 
   return (
     <fieldset style={{ ...box, margin: '14px 0 0' }}>
-      <legend style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0 6px' }}>Owner and icon player <span style={{ color: 'var(--text3)', fontWeight: 600 }}>(optional)</span></legend>
+      <legend style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0 6px' }}>Owner Photo <span style={{ color: 'var(--text3)', fontWeight: 600 }}>(optional)</span></legend>
       <div style={{ fontSize: '0.72rem', color: 'var(--text3)', marginBottom: 12, lineHeight: 1.5 }}>
         Shown on this team's slide in the viewer. Leave them empty if this auction has no icon player.
       </div>
@@ -80,18 +80,9 @@ export default function TeamMediaFields({ team, values = {}, onChange }) {
           onPick={(f, e) => { setErrs(x => ({ ...x, owner: e })); if (f) set({ ownerFile: f, removeOwner: false }); }}
           onRemove={() => set({ ownerFile: null, removeOwner: !!team?.ownerImage })} />
 
-        <div>
-          <label style={lab} htmlFor="icon-player-name">Icon player name</label>
-          <input id="icon-player-name" value={iconName} maxLength={60} placeholder="For example: Virat Kohli"
-            onChange={e => set({ iconPlayerName: e.target.value })}
-            style={{ width: '100%', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 8, padding: '10px 12px', fontSize: '16px' }} />
-        </div>
+        
 
-        <Slot title="Icon player photo" hint="Optional, shown next to the name" shape="round"
-          existingUrl={team?.iconPlayerImage} file={values.iconFile} removed={!!values.removeIcon} fallback={iconName}
-          error={errs.icon}
-          onPick={(f, e) => { setErrs(x => ({ ...x, icon: e })); if (f) set({ iconFile: f, removeIcon: false }); }}
-          onRemove={() => set({ iconFile: null, removeIcon: !!team?.iconPlayerImage })} />
+     
       </div>
     </fieldset>
   );

@@ -788,7 +788,7 @@ function TeamsSlide({ teams }) {
 }
 
 /* owner / icon player card: photo (or initials) beside a label and a name */
-function PersonCard({ label, name, image, fit, delay }) {
+function PersonCard({ label, name, image, fit, delay, role }) {
   return (
     <div className="person rv" style={{ '--d': delay }}>
       <div className={`person-ph${fit ? ' fit' : ''}`}>
@@ -797,6 +797,7 @@ function PersonCard({ label, name, image, fit, delay }) {
       <div className="person-tx">
         <small>{label}</small>
         <b className={dv(name).trim()}>{name || 'To be announced'}</b>
+        {role && <span>{role}</span>}
       </div>
     </div>
   );
@@ -807,6 +808,7 @@ function TeamSlide({ team: t, index, total }) {
   const tc = t.color || '#1e5bd8';
   const hasOwner = t.owner || t.ownerImage;
   const hasIcon = t.iconPlayerName || t.iconPlayerImage;
+  const roleOf = id => t.players?.find(p => p._id === id)?.role;
   return (
     <div className="slide" style={{ '--tc': tc }}>
       <div className="sp-tier rv" style={{ '--d': '.05s' }}>Team {index + 1} of {total}</div>
@@ -821,8 +823,8 @@ function TeamSlide({ team: t, index, total }) {
         </div>
         {(hasOwner || hasIcon) && (
           <div className="tm-right">
-            {hasOwner && <PersonCard label="Owner" name={t.owner} image={t.ownerImage} delay=".28s" />}
-            {hasIcon && <PersonCard label="Icon player" name={t.iconPlayerName} image={t.iconPlayerImage} fit delay=".34s" />}
+            {hasOwner && <PersonCard label="Owner" name={t.owner} image={t.ownerImage} delay=".28s" role={roleOf(t.ownerPlayer)} />}
+            {hasIcon && <PersonCard label="Icon player" name={t.iconPlayerName} image={t.iconPlayerImage} fit delay=".34s" role={roleOf(t.iconPlayer)} />}
           </div>
         )}
       </div>

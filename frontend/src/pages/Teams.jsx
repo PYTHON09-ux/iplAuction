@@ -4,6 +4,7 @@ import { api, formatCurrency, buildFormData, ROLE_COLORS } from '../utils/api';
 import TeamModal from '../components/TeamModal';
 import Icon from '../components/Icon';
 import TeamsPdfExport from '../components/TeamsPdfExport';
+import SquadMoves from '../components/SquadMoves';
 
 
 // image urls and public ids belong to the server: never send them back
@@ -19,7 +20,7 @@ export default function Teams() {
   const [saving, setSaving] = useState(false);
   const busyRef = useRef(false);                // blocks a second Save while one is still being sent
   const [showExport, setShowExport] = useState(false);
-
+  const [showMoves, setShowMoves] = useState(false);
   const params = () => (activeEvent ? { auctionEvent: activeEvent._id } : {});
 
   useEffect(() => { refreshTeams(params()); }, [activeEvent]);
@@ -74,6 +75,7 @@ export default function Teams() {
           <p>{teams.length} teams · {activeEvent ? activeEvent.name : 'All auctions'}</p>
         </div>
         <div className="page-actions">
+          <button className="btn btn-secondary" disabled={!activeEvent} onClick={() => setShowMoves(true)}>Squad moves</button>
           <button className="btn btn-secondary" onClick={() => setShowExport(true)} disabled={teams.length === 0}>
             <Icon name="download" size={16} /> Export PDF
           </button>
@@ -171,6 +173,12 @@ export default function Teams() {
 
       {showModal && (
         <TeamModal team={editTeam} defaultBudget={activeEvent?.defaultTeamBudget} saving={saving} onSave={handleSave} onClose={() => { setShowModal(false); setEditTeam(null); }} />
+      )}
+      
+      {showMoves && activeEvent && (
+        <SquadMoves teams={teams} auctionEvent={activeEvent._id} showToast={showToast}
+          onClose={() => setShowMoves(false)}
+          onDone={() => { refreshTeams(params()); setTeamDetails({}); setExpandedTeam(null); }} />
       )}
 
       {showExport && (

@@ -84,6 +84,7 @@ select.form-control option { background: var(--bg2); }
 .badge-active { background: rgba(16,185,129,0.15); color: #10b981; }
 .badge-draft { background: rgba(100,116,139,0.15); color: #94a3b8; }
 .badge-completed { background: rgba(59,130,246,0.15); color: #3b82f6; }
+.badge-retained { background: rgba(139,92,246,.15); color: #8B5CF6; }
 
 /* Modal */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 1000; backdrop-filter: blur(4px); }

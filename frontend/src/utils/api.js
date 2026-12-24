@@ -73,7 +73,8 @@ export const api = {
   createTeam: (fd) => fetch(`${BASE}/teams`, { method: 'POST', headers: authFormHeaders(), body: fd }).then(handle),
   updateTeam: (id, fd) => fetch(`${BASE}/events/team/${id}`, { method: 'PUT', headers: authFormHeaders(), body: fd }).then(handle),
   deleteTeam: (id) => fetch(`${BASE}/teams/${id}`, { method: 'DELETE', headers: authHeaders() }).then(handle),
-
+  trade: (body) => fetch(`${BASE}/squad/trade`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) }).then(handle),
+  acquire: (body) => fetch(`${BASE}/squad/acquire`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) }).then(handle),
   // Auction
   getCurrentAuction: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/auction/current${q ? '?' + q : ''}`).then(handle); },
   getAuctionHistory: (params = {}) => { const q = new URLSearchParams(params).toString(); return fetch(`${BASE}/auction/history${q ? '?' + q : ''}`).then(handle); },
@@ -93,7 +94,7 @@ export const api = {
   // Team portal (team code login)
   teamLogin: (code) => fetch(`${BASE}/events/portal/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then(handleSoft),
   teamMe: () => fetch(`${BASE}/events/portal/me`, { headers: teamHeaders() }).then(handleSoft),
-  teamLogout: () => fetch(`${BASE}/events/portal/logout`, { method: 'POST', headers: teamHeaders() }).then(handleSoft).catch(() => {}),
+  teamLogout: () => fetch(`${BASE}/events/portal/logout`, { method: 'POST', headers: teamHeaders() }).then(handleSoft).catch(() => { }),
   // Team codes (admin)
   getTeamCodes: (eventId) => fetch(`${BASE}/events/portal/admin/${eventId}/codes`, { headers: authHeaders() }).then(handle),
   regenTeamCode: (teamId) => fetch(`${BASE}/events/portal/admin/team/${teamId}/regenerate`, { method: 'POST', headers: authHeaders() }).then(handle),
@@ -124,21 +125,21 @@ export const api = {
 
   // players pdf export (admin)
   exportPlayers: (params = {}) => {
-  if (!params.auctionEvent) return Promise.reject(new Error('Select an auction first'));
-  return fetch(`${BASE}/events/register/admin/${params.auctionEvent}/export`, { headers: authHeaders() })
-    .then(handle)
-    .then(d => d.players.map(p => {
-      const reg = p.registration || {};
-      const size = [...(p.answers || []), ...(reg.answers || [])].find(a => /jersey\s*size/i.test(a.label || ''))?.value;
-      return {
-        ...p,
-        team: p.team ? { name: p.team } : null,
-        mobile: reg.mobile || '',
-        email: reg.email || '',
-        jerseySize: size || '',
-      };
-    }));
-},
+    if (!params.auctionEvent) return Promise.reject(new Error('Select an auction first'));
+    return fetch(`${BASE}/events/register/admin/${params.auctionEvent}/export`, { headers: authHeaders() })
+      .then(handle)
+      .then(d => d.players.map(p => {
+        const reg = p.registration || {};
+        const size = [...(p.answers || []), ...(reg.answers || [])].find(a => /jersey\s*size/i.test(a.label || ''))?.value;
+        return {
+          ...p,
+          team: p.team ? { name: p.team } : null,
+          mobile: reg.mobile || '',
+          email: reg.email || '',
+          jerseySize: size || '',
+        };
+      }));
+  },
   // Seed (admin)
   seedDemo: () => fetch(`${BASE}/seed/demo`, { method: 'POST', headers: authHeaders() }).then(handle),
   resetAuction: (auctionEvent) => fetch(`${BASE}/seed/reset`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ auctionEvent }) }).then(handle),
@@ -188,4 +189,4 @@ export const buildFormData = (obj, imageFile, imageField = 'image') => {
 };
 
 export const ROLE_COLORS = { 'Batsman': '#3B82F6', 'Bowler': '#EF4444', 'All-Rounder': '#10B981', 'Wicket-Keeper': '#F59E0B' };
-export const STATUS_COLORS = { 'Available': '#10B981', 'Sold': '#3B82F6', 'Unsold': '#EF4444' };
+export const STATUS_COLORS = { 'Retained': '#8B5CF6','Available': '#10B981', 'Sold': '#3B82F6', 'Unsold': '#EF4444' };

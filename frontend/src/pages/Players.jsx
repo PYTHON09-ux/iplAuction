@@ -91,7 +91,7 @@ export default function Players() {
           <input className="form-control" style={{ paddingLeft: 34, width: 200, minHeight: 36 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search players" />
         </div>
         <div className="chip-row">
-          {['All', 'Available', 'Sold', 'Unsold'].map(s => (
+          {['All', 'Available', 'Sold', 'Unsold', 'Retained'].map(s => (
             <button key={s} className={`filter-btn ${filter === s ? 'active' : ''}`} onClick={() => setFilter(s)}>{s}</button>
           ))}
         </div>
