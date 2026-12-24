@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import ImageUpload from './ImageUpload';
 
-const EMPTY = { name: '', role: 'Batsman', basePrice: 100000, battingStyle: 'Right-Hand', bowlingStyle: '', nationality: 'Indian', age: 22, jerseyNumber: '', stats: { matches: 0, runs: 0, wickets: 0, average: 0 } };
+const EMPTY = { name: '', role: 'Batsman', basePrice: 0, battingStyle: 'Right-Hand', bowlingStyle: '', nationality: 'Indian', age: 22, jerseyNumber: '', stats: { matches: 0, runs: 0, wickets: 0, average: 0 } };
 
 export default function PlayerModal({ player, onSave, onClose }) {
   const [form, setForm] = useState(EMPTY);
