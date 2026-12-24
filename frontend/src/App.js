@@ -16,6 +16,7 @@ import History from './pages/History';
 import Settings from './pages/Settings';
 import ViewerPage from './pages/ViewerPage';
 import RegisterPage from './pages/RegisterPage';
+import BroadcastController from './pages/BroadcastController';
 import { resolveRoute, LAST_PUBLIC } from './utils/routing';
 
 const safeGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -60,6 +61,7 @@ function AdminApp() {
     teams: <Teams />,
     history: <History />,
     settings: <Settings />,
+    broadcast: <BroadcastController />,
   };
 
   return (

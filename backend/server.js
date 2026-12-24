@@ -24,6 +24,7 @@ app.use('/api/players', require('./routes/players'));
 app.use('/api/teams',   require('./routes/teams'));
 app.use('/api/auction', require('./routes/auction'));
 app.use('/api/seed',    require('./routes/seed'));
+app.use('/api/broadcast', require('./routes/broadcast')(require('./middleware/auth')));
 
 app.get('/', (req, res) => res.send('IPL Auction API Running'));
 

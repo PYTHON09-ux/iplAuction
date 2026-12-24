@@ -3,6 +3,8 @@ import { api, formatCurrency, ROLE_COLORS, sponsorImg } from '../utils/api';
 import ChatPanel from '../components/ChatPanel.jsx';
 import TeamPortal from './TeamPortal.jsx';
 import RegisterPage from './RegisterPage.jsx';
+import AuctioneerPortal from './AuctioneerPortal.jsx';
+import { broadcastApi } from '../utils/broadcastApi';
 
 const RESULT_MS = 7000;
 /* The cinematic screens (sold, unsold) run in any fullscreen view.
@@ -62,7 +64,7 @@ const statList = s => !s ? [] : [
 ].filter(Boolean);
 
 /* theme is shared by the page and by every screen drawn on top of it */
-const ThemeCtx = createContext({ theme: 'dark', toggle: () => { } });
+const ThemeCtx = createContext({ theme: 'dark', toggle: () => {} });
 function ThemeBtn({ className = 'vp-ibtn' }) {
   const { theme, toggle } = useContext(ThemeCtx);
   return (
@@ -309,6 +311,7 @@ const CSS = `
 .stg.split{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
 .stg>*{position:relative;z-index:2}
 .stg>.scene{position:absolute;z-index:0}
+.stg>.wipe{position:absolute;z-index:30}
 .stg-top{position:absolute!important;z-index:6!important;top:14px;right:16px;display:flex;align-items:center;gap:10px}
 .stg-pill{display:inline-flex;align-items:center;gap:9px;padding:7px 15px;border-radius:5px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;background:var(--pn2);color:#fff;border:1px solid var(--gold)}
 .pn.col{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:clamp(8px,1.5vh,14px);padding:clamp(54px,8vh,72px) clamp(40px,6vw,96px) clamp(16px,3vh,32px) clamp(18px,3vw,40px)}
@@ -397,6 +400,9 @@ const CSS = `
 .ps-slide .ps-icon{justify-content:center}
 .ps-slide .ps-player{background:var(--bc-card);border-color:var(--bc-line);text-align:center}
 .ps-slide .ps-player small{color:var(--bc-muted)}
+.fv .res-title{font-size:clamp(3rem,7vw,8rem)}
+/* the wipe that reveals a player going on the bid is drawn inside the stage */
+.vp-stage{position:relative}
 
 @media (max-width:860px){
   .tm-grid{grid-template-columns:1fr}
@@ -597,7 +603,7 @@ const CSS = `
   .fv{grid-template-columns:1fr;grid-template-rows:minmax(0,38%) minmax(0,62%)}
   .fv .pnwrap{min-height:0;clip-path:polygon(0 0,100% 0,100% 94%,0 100%)}
   .fv .pn{clip-path:polygon(0 0,100% 0,100% 92.5%,0 98.5%)}
-  .fv .res-title{font-size:clamp(3rem,16vw,4.4rem)}
+  .fv .res-title{font-size:clamp(2.2rem,11vw,3.4rem)}
   .fv .res-price{font-size:clamp(2.6rem,13vw,4rem)}
   .fv .res-team span{font-size:clamp(1.6rem,8vw,2.4rem)}
   /* fullscreen on a phone keeps a one-screen layout */
@@ -721,10 +727,10 @@ function ResultPopup({ popup, onDismiss }) {
 
 /* full slide with the players still to come, shown a slot at a time:
    a round photo with the player's name beside it */
-function PlayersSlide({ list, from, total }) {
+function PlayersSlide({ list, from, total, title = 'Players in the auction' }) {
   return (
     <div className="slide">
-      <div className="h-line rv" style={{ '--d': '.05s' }}>Players in the auction</div>
+      <div className="h-line rv" style={{ '--d': '.05s' }}>{title}</div>
       <div className="pl-count rv" style={{ '--d': '.1s' }}>{from + 1} to {from + list.length} of {total}</div>
       <div className="pl-grid">
         {list.map((p, i) => (
@@ -881,6 +887,29 @@ function SponsorSlide({ s }) {
   );
 }
 
+/* groups the upcoming players for the controller page: by playing role (batsman, bowler, ...)
+   or by the answer to one of the registration form questions ('answer:<key>') */
+const groupOf = (p, by) => {
+  if (typeof by === 'string' && by.startsWith('answer:')) {
+    const a = (p.answers || []).find(x => x.key === by.slice(7));
+    return (a && String(a.value).trim()) || 'Not answered';
+  }
+  return p.role || 'Other';
+};
+
+/* splits a list into equal slots of at most `per` */
+function chunkEqual(list, per) {
+  if (!list.length) return [];
+  const count = Math.ceil(list.length / per);
+  const size = Math.ceil(list.length / count);
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const part = list.slice(i * size, (i + 1) * size);
+    if (part.length) out.push({ from: i * size, list: part });
+  }
+  return out;
+}
+
 /* The slides keep cycling forever; a wipe covers every change.
 
    Before the auction starts, each round of the loop is:
@@ -890,39 +919,84 @@ function SponsorSlide({ s }) {
 
    Once the auction is running and no player is on the block, the loop starts with a FULL VIEW
    slide (AUCTION PAUSED, or the last SOLD / UNSOLD result) and then goes on with:
-     auction slide, purse remaining of every team, partners */
-function Deck({ event, sponsors, teams, players, pre, fullscreen, lead }) {
+     auction slide, purse remaining of every team, partners
+
+   When the admin pins something on the broadcast controller (`pin`), only that is shown:
+   team purse, teams, event info, sponsors, the last result, or the upcoming players role / category wise. */
+function Deck({ event, sponsors, teams, players, pre, fullscreen, lead, pin, last }) {
   const mobile = useIsMobile();
-
-  const avail = pre ? players.filter(p => p.status === 'Available') : [];
   const per = mobile ? 4 : PLAYERS_PER_SLOT;
-  const slotCount = avail.length ? Math.ceil(avail.length / per) : 0;
-  const size = slotCount ? Math.ceil(avail.length / slotCount) : 0;     // equal slots
-  const rounds = Math.max(1, slotCount);
-
   const slides = [];
-  for (let r = 0; r < rounds; r++) {
-    if (lead) slides.push({ t: lead.t, lead, ms: 9000 });               // paused / last result, full view
-    if (fullscreen || lead) slides.push({ t: 'id', ms: 11000 });
-    if (pre && teams.length) {
-      slides.push({ t: 'teams', ms: 10000 });                                          // all teams on one slide
-      teams.forEach((tm, i) => slides.push({ t: 'team', team: tm, i, ms: 8000 }));     // then one slide per team
+
+  if (pin) {
+    switch (pin.mode) {
+      case 'purse':
+        if (teams.length) slides.push({ t: 'purse', ms: 9000 });
+        break;
+      case 'teams':
+        if (teams.length) {
+          slides.push({ t: 'teams', ms: 10000 });
+          teams.forEach((tm, i) => slides.push({ t: 'team', team: tm, i, ms: 8000 }));
+        }
+        break;
+      case 'event':
+        slides.push({ t: 'id', ms: 11000 });
+        break;
+      case 'sponsors':
+        if (sponsors.length) {
+          slides.push({ t: 'partners', ms: 9000 });
+          sponsors.forEach(s => slides.push({ t: 'sp', s, ms: 7500 }));
+        }
+        break;
+      case 'result':
+        if (last) slides.push({ t: 'result', lead: { t: 'result', last }, ms: 9000 });
+        break;
+      case 'players': {
+        const by = pin.playersBy || 'role';
+        const groups = new Map();
+        players.filter(p => p.status === 'Available' && p.inAuction !== false).forEach(p => {
+          const k = groupOf(p, by);
+          if (!groups.has(k)) groups.set(k, []);
+          groups.get(k).push(p);
+        });
+        const names = pin.playersValue ? [pin.playersValue] : [...groups.keys()];
+        names.forEach(name => {
+          const g = groups.get(name) || [];
+          chunkEqual(g, per).forEach(c => slides.push({ t: 'players', from: c.from, list: c.list, total: g.length, title: `Upcoming players, ${name}`, ms: 9500 }));
+        });
+        break;
+      }
+      default: break;
     }
-    if (slotCount) {
-      const list = avail.slice(r * size, (r + 1) * size);
-      if (list.length) slides.push({ t: 'players', from: r * size, list, total: avail.length, ms: 9500 });
-    }
-    if (!pre && teams.length) slides.push({ t: 'purse', ms: 9000 });
-    if (sponsors.length) {
-      slides.push({ t: 'partners', ms: 9000 });
-      sponsors.forEach(s => slides.push({ t: 'sp', s, ms: 7500 }));
+  } else {
+    const avail = pre ? players.filter(p => p.status === 'Available' && p.inAuction !== false) : [];
+    const slotCount = avail.length ? Math.ceil(avail.length / per) : 0;
+    const size = slotCount ? Math.ceil(avail.length / slotCount) : 0;     // equal slots
+    const rounds = Math.max(1, slotCount);
+    for (let r = 0; r < rounds; r++) {
+      if (lead) slides.push({ t: lead.t, lead, ms: 9000 });               // paused / last result, full view
+      if (fullscreen || lead) slides.push({ t: 'id', ms: 11000 });
+      if (pre && teams.length) {
+        slides.push({ t: 'teams', ms: 10000 });                                          // all teams on one slide
+        teams.forEach((tm, i) => slides.push({ t: 'team', team: tm, i, ms: 8000 }));     // then one slide per team
+      }
+      if (slotCount) {
+        const list = avail.slice(r * size, (r + 1) * size);
+        if (list.length) slides.push({ t: 'players', from: r * size, list, total: avail.length, ms: 9500 });
+      }
+      if (!pre && teams.length) slides.push({ t: 'purse', ms: 9000 });
+      if (sponsors.length) {
+        slides.push({ t: 'partners', ms: 9000 });
+        sponsors.forEach(s => slides.push({ t: 'sp', s, ms: 7500 }));
+      }
     }
   }
+
   const n = slides.length;
   const [tick, setTick] = useState(0);
   const [shown, wipe] = useSwap(tick);
   useEffect(() => {
-    if (!n) return;
+    if (n < 2) return;                      // a single slide just stays on screen
     const id = setTimeout(() => setTick(x => x + 1), slides[tick % n].ms);
     return () => clearTimeout(id);
   }, [tick, n]); // eslint-disable-line
@@ -931,7 +1005,7 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen, lead }) {
     return (
       <div className="deck"><div className="wait">
         <div className="wait-ic"><Icon name="clock" size={26} /></div>
-        <b>Waiting for the next player</b>
+        <b>{pin ? 'Nothing to show for this selection' : 'Waiting for the next player'}</b>
       </div></div>
     );
   }
@@ -943,7 +1017,7 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen, lead }) {
         {cur.t === 'pause' && <PauseSlide player={cur.lead.player} bid={cur.lead.bid} teamName={cur.lead.teamName} />}
         {cur.t === 'result' && <ResultSlide last={cur.lead.last} />}
         {cur.t === 'id' && <IdentitySlide event={event} players={players} teams={teams} />}
-        {cur.t === 'players' && <PlayersSlide list={cur.list} from={cur.from} total={cur.total} />}
+        {cur.t === 'players' && <PlayersSlide list={cur.list} from={cur.from} total={cur.total} title={cur.title} />}
         {cur.t === 'teams' && <TeamsSlide teams={teams} />}
         {cur.t === 'team' && <TeamSlide team={cur.team} index={cur.i} total={teams.length} />}
         {cur.t === 'purse' && <PurseSlide teams={teams} />}
@@ -974,7 +1048,7 @@ function ResultSlide({ last }) {
     <div className={`fv ${sold ? 'sold' : 'unsold'}`} style={vars}>
       <div className="pnwrap"><div className="pn"><PlayerPhoto player={player} color="#fff" /></div></div>
       <div className="ov-body">
-        <div className="res-title rv" style={{ '--d': '.05s' }}>{sold ? 'SOLD' : 'UNSOLD'}</div>
+        <div className="res-title rv" style={{ '--d': '.05s' }}>{sold ? 'LAST SOLD' : 'LAST UNSOLD'}</div>
         <i className="rule rv" style={{ '--d': '.12s' }} />
         <div className={`ov-name rv${dv(player.name)}`} style={{ '--d': '.18s', fontSize: 'clamp(2.2rem,5vw,5.6rem)' }}>{player.name}</div>
         {sold ? (
@@ -1020,17 +1094,20 @@ function PauseSlide({ player, bid, teamName }) {
 }
 
 /* the stage that fills the page whenever no player is being bid for.
-   While paused, or after a player was sold / unsold, the loop opens with a full view slide. */
-function Stage({ event, sponsors, teams, players, stats, last, fullscreen, paused, player, bid, teamName, pre }) {
-  const lead = paused
+   While paused, or after a player was sold / unsold, the loop opens with a full view slide.
+   When the admin pinned a slide on the broadcast controller (`pin`), only that slide is shown. */
+function Stage({ event, sponsors, teams, players, stats, last, fullscreen, paused, player, bid, teamName, pre, pin }) {
+  const lead = pin ? null : paused
     ? { t: 'pause', player, bid, teamName }
     : last && !pre ? { t: 'result', last } : null;
-  const label = paused ? 'Auction paused' : pre ? 'Auction starts soon' : 'Next player coming up';
+  const label = pin ? 'Live broadcast' : paused ? 'Auction paused' : pre ? 'Auction starts soon' : 'Next player coming up';
+  const pinKey = pin ? `${pin.mode}|${pin.playersBy}|${pin.playersValue}|${pin.rev}` : '';
   return (
     <div className="stg">
       <Scene />
       <div className="stg-top"><span className="stg-pill"><span className="dot" style={{ background: 'var(--gold)', boxShadow: 'none' }} />{label}</span></div>
-      <Deck event={event} sponsors={sponsors} teams={teams} players={players} pre={pre} fullscreen={fullscreen} lead={lead} />
+      <Deck key={pinKey} event={event} sponsors={sponsors} teams={teams} players={players} pre={pre} fullscreen={fullscreen} lead={lead} pin={pin} last={last} />
+      {pin && <Wipe key={`w-${pinKey}`} />}
     </div>
   );
 }
@@ -1042,7 +1119,7 @@ function ViewerMain({ token }) {
 
   const rootRef = useRef(null);
   const [theme, setTheme] = useState(() => {
-    try { const t = localStorage.getItem('vp-theme'); if (t) return t; } catch { }
+    try { const t = localStorage.getItem('vp-theme'); if (t) return t; } catch {}
     return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   });
   const isPopout = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('popout') === '1';
@@ -1066,10 +1143,12 @@ function ViewerMain({ token }) {
   const seenRef = useRef(new Set());
   const prevStatusRef = useRef(null);
   const shownPopupRef = useRef(null);
+  /* what the admin pinned on the broadcast controller (auto = the regular loop) */
+  const [bc, setBc] = useState({ mode: 'auto', playersBy: 'role', playersValue: '', override: false, rev: 0 });
 
   /* theme: persist + sync browser UI colour */
   useEffect(() => {
-    try { localStorage.setItem('vp-theme', theme); } catch { }
+    try { localStorage.setItem('vp-theme', theme); } catch {}
     let m = document.querySelector('meta[name=theme-color]');
     if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); }
     m.content = theme === 'light' ? '#ffffff' : '#131a28';
@@ -1152,9 +1231,20 @@ function ViewerMain({ token }) {
   const [sponsors, setSponsors] = useState([]);
   useEffect(() => {
     let alive = true;
-    const load = () => api.getSponsors({ token }).then(r => { if (alive) setSponsors(Array.isArray(r) ? r : []); }).catch(() => { });
+    const load = () => api.getSponsors({ token }).then(r => { if (alive) setSponsors(Array.isArray(r) ? r : []); }).catch(() => {});
     load();
     const id = setInterval(load, 60000);
+    return () => { alive = false; clearInterval(id); };
+  }, [token]);
+
+  /* broadcast controller: what the admin pinned on the screen (ignored when the endpoint is not there) */
+  useEffect(() => {
+    let alive = true;
+    const load = () => broadcastApi.get(token)
+      .then(r => { if (alive && r && r.mode) setBc(prev => (JSON.stringify(prev) === JSON.stringify(r) ? prev : r)); })
+      .catch(() => {});
+    load();
+    const id = setInterval(load, 2500);
     return () => { alive = false; clearInterval(id); };
   }, [token]);
 
@@ -1167,6 +1257,22 @@ function ViewerMain({ token }) {
   useEffect(() => {
     if (data?.event?.name) document.title = `${data.event.name}, Live auction`;
   }, [data?.event?.name]);
+
+  /* Reveal: when a player goes on the bid, a wipe sweeps over the stage and the live view is swapped in
+     while the wipe covers the screen, then its parts slide in one after another. */
+  const cs = data?.currentSession;
+  const liveKey = cs?.player?._id && cs.status !== 'Paused' ? cs.player._id : 'stage';
+  const [shownKey, setShownKey] = useState(null);
+  const [stageWipe, setStageWipe] = useState(0);
+  useEffect(() => {
+    if (!data) return;
+    if (shownKey === null) { setShownKey(liveKey); return; }      // first load: no transition
+    if (shownKey === liveKey) return;
+    if (liveKey === 'stage') { setShownKey('stage'); return; }    // leaving the bid: switch straight away
+    setStageWipe(w => w + 1);
+    const t = setTimeout(() => setShownKey(liveKey), 480);
+    return () => clearTimeout(t);
+  }, [liveKey, shownKey, !!data]); // eslint-disable-line
 
   const shell = children => (
     <div className="vp" data-theme={theme} ref={rootRef} style={{ alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24 }}>
@@ -1189,13 +1295,15 @@ function ViewerMain({ token }) {
     </div>
   );
 
-  const { event, teams, players: allPlayers, currentSession: sess, history, stats } = data;
-  const players = allPlayers.filter(x => x.inAuction !== false);
+  const { event, teams, players, currentSession: sess, history, stats } = data;
   const status = sess?.status;
   const done = status === 'Sold' || status === 'Unsold';
   const live = !!sess && !done;
   const paused = status === 'Paused';
   const p = sess?.player;
+  const pinned = bc.mode !== 'auto';
+  /* the bidding screen has priority, unless the admin chose to override it on the controller page */
+  const showLive = !!p && !paused && (shownKey ?? liveKey) !== 'stage' && !(pinned && bc.override);
   const roleColor = p ? (ROLE_COLORS[p.role] || '#f5a623') : '#f5a623';
   const count = s => players.filter(x => x.status === s).length;
   const details = p ? [
@@ -1293,7 +1401,7 @@ function ViewerMain({ token }) {
     const unsold = status === 'Unsold';
     const bt = sess.currentBidTeam;
     return (
-      <div className={`vp-bid${sold ? ' sold' : unsold ? ' unsold' : ''}`}>
+      <div className={`vp-bid rv${sold ? ' sold' : unsold ? ' unsold' : ''}`} style={{ '--d': '.3s' }}>
         <div>
           <div className="vp-bid-label">{sold ? 'Sold for' : unsold ? 'Unsold at base price' : sess.currentBidTeam ? 'Current bid' : 'Base price'}</div>
           <div className="vp-bid-amt" key={sess.currentBid}>{formatCurrency(unsold ? p.basePrice : sess.currentBid)}</div>
@@ -1364,7 +1472,7 @@ function ViewerMain({ token }) {
               </div>
             </section>
             <section className="vp-strip" aria-label="Auction progress">
-              {[['Sold', count('Sold'), 'var(--ok)'], ['Unsold', count('Unsold'), 'var(--bad)'], ['Available', count('Available'), 'var(--gold)'], ['Total', players.length, 'var(--accent)']].map(([l, v, c]) => (
+              {[['Sold', stats.sold, 'var(--ok)'], ['Unsold', stats.unsold, 'var(--bad)'], ['Available', stats.available, 'var(--gold)'], ['Total', stats.total, 'var(--accent)']].map(([l, v, c]) => (
                 <div key={l} className="vp-stat" style={{ '--c': c }}><b>{v}</b><span>{l}</span></div>
               ))}
             </section>
@@ -1373,26 +1481,27 @@ function ViewerMain({ token }) {
 
         <main className="vp-main">
           {popup && !cinematic && <ResultPopup popup={popup} onDismiss={() => setPopup(null)} />}
-          <div className="vp-stage">
-            {p && !paused ? (
+          <div className="vp-stage" style={{ '--base': stageWipe > 0 ? '.12s' : '0s' }}>
+            {stageWipe > 0 && <Wipe key={stageWipe} />}
+            {showLive ? (
               <>
-                <div className="vp-photo" key={`ph-${p._id}`}>
+                <div className="vp-photo rv" style={{ '--d': '0s' }} key={`ph-${p._id}`}>
                   <PlayerPhoto player={p} color="#fff" />
                   {live && <div className="vp-badge live"><span className="dot" />Bidding live</div>}
                   {status === 'Sold' && <div className="vp-badge sold"><Icon name="check" size={13} />Sold</div>}
                   {status === 'Unsold' && <div className="vp-badge unsold"><Icon name="x" size={13} />Unsold</div>}
                   <div className="vp-cap"><span style={{ color: roleColor, borderColor: roleColor }}>{p.role}</span><b className={dv(p.name).trim()}>{p.name}</b></div>
                 </div>
-                <div className="vp-info" key={`in-${p._id}`}>
-                  <div className="vp-id">
+                <div className="vp-info rv" style={{ '--d': '.1s' }} key={`in-${p._id}`}>
+                  <div className="vp-id rv" style={{ '--d': '.2s' }}>
                     <span className="vp-role" style={{ color: roleColor }}>{p.role}</span>
                     <div className={`vp-name${dv(p.name)}`}>{p.name}</div>
                     {details.length > 0 && <div className="vp-sub">{details.join(', ')}</div>}
                   </div>
                   {details.length > 0 && <div className="vp-sub vp-m-sub" style={{ marginTop: -6 }}>{details.join(', ')}</div>}
-                  {renderBid()}
+                  <div className="rv" style={{ '--d': '.3s' }}>{renderBid()}</div>
                   {bidRows.length > 0 && (
-                    <div>
+                    <div className="rv" style={{ '--d': '.4s' }}>
                       <div className="vp-sec">Latest bids</div>
                       <div className="vp-hist">
                         {bidRows.map((b, i) => (
@@ -1402,7 +1511,7 @@ function ViewerMain({ token }) {
                     </div>
                   )}
                   {nums.length > 0 && (
-                    <div>
+                    <div className="rv" style={{ '--d': '.5s' }}>
                       <div className="vp-sec">Career record</div>
                       <div className="vp-numbers">{nums.map(n => <div key={n.label} className="vp-num" style={{ '--sc': n.color }}><b>{n.val}</b><span>{n.label}</span></div>)}</div>
                     </div>
@@ -1413,7 +1522,7 @@ function ViewerMain({ token }) {
             ) : (
               <Stage
                 event={event} sponsors={sponsors} teams={teams} players={players} stats={stats}
-                last={history[0]} fullscreen={fullscreen} paused={paused} player={p} pre={pre}
+                last={history[0]} fullscreen={fullscreen} paused={paused} player={p} pre={pre} pin={pinned ? bc : null}
                 bid={sess?.currentBidTeamName ? sess.currentBid : null} teamName={sess?.currentBidTeamName}
               />
             )}
@@ -1487,6 +1596,7 @@ function ViewerOrRegister({ token }) {
 export default function ViewerPage({ token }) {
   const t = String(token || '').toUpperCase();
   if (t === 'TEAMPORT' || t === 'TEAM') return <TeamPortal />;
+  if (t === 'AUCTIONEER') return <AuctioneerPortal />;
   if (/^REGISTER-/.test(t)) return <RegisterPage token={t.replace(/^REGISTER-/, '')} />;
   return <ViewerOrRegister token={token} />;
 }
