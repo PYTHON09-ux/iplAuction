@@ -5,32 +5,34 @@ import autoTable from 'jspdf-autotable';
 // jsPDF's built-in fonts have no rupee glyph, so the PDF uses "Rs."
 const money = (n) => (n === null || n === undefined || Number.isNaN(Number(n)) ? '-' : `Rs. ${Number(n).toLocaleString('en-IN')}`);
 const spentOf = (t) => (t.players || []).reduce((s, p) => s + (Number(p.soldPrice) || 0), 0);
+/* 0 = owner, 1 = icon player, 2 = everyone else */
+const retainRank = (t, p) => (p._id === t.ownerPlayer ? 0 : p._id === t.iconPlayer ? 1 : 2);
 
 /* ---------------- field definitions (match the Team model) ---------------- */
 const TEAM_FIELDS = [
-  { key: 'name',      label: 'Team name',         get: (t) => t.name || '', locked: true },
-  { key: 'shortName', label: 'Short name',        get: (t) => t.shortName || '' },
-  { key: 'city',      label: 'City',              get: (t) => t.city || '' },
-  { key: 'owner',     label: 'Owner name',        get: (t) => t.owner || '' },
-  { key: 'icon',      label: 'Icon player',       get: (t) => t.iconPlayerName || '' },
-  { key: 'budget',    label: 'Total budget',      get: (t) => money(t.budget) },
-  { key: 'spent',     label: 'Total spent',       get: (t) => money(spentOf(t)) },
-  { key: 'remaining', label: 'Remaining budget',  get: (t) => money(t.remainingBudget) },
-  { key: 'count',     label: 'Players bought',    get: (t) => String((t.players || []).length) },
-  { key: 'limits',    label: 'Squad size (min-max)', get: (t) => `${t.minPlayers ?? '-'} - ${t.maxPlayers ?? '-'}` },
+  { key: 'name', label: 'Team name', get: (t) => t.name || '', locked: true },
+  { key: 'shortName', label: 'Short name', get: (t) => t.shortName || '' },
+  { key: 'city', label: 'City', get: (t) => t.city || '' },
+  { key: 'owner', label: 'Owner name', get: (t) => t.owner || '' },
+  { key: 'icon', label: 'Icon player', get: (t) => t.iconPlayerName || '' },
+  { key: 'budget', label: 'Total budget', get: (t) => money(t.budget) },
+  { key: 'spent', label: 'Total spent', get: (t) => money(spentOf(t)) },
+  { key: 'remaining', label: 'Remaining budget', get: (t) => money(t.remainingBudget) },
+  { key: 'count', label: 'Squad size', get: (t) => String((t.players || []).length) },
+  { key: 'limits', label: 'Squad size (min-max)', get: (t) => `${t.minPlayers ?? '-'} - ${t.maxPlayers ?? '-'}` },
 ];
 
 const IMAGE_FIELDS = [
-  { key: 'logo',       label: 'Team logo',         url: (t) => t.logo,            fmt: 'PNG' },
-  { key: 'ownerImage', label: 'Owner photo',       url: (t) => t.ownerImage,      fmt: 'JPEG' },
-  { key: 'iconImage',  label: 'Icon player photo', url: (t) => t.iconPlayerImage, fmt: 'JPEG' },
+  { key: 'logo', label: 'Team logo', url: (t) => t.logo, fmt: 'PNG' },
+  { key: 'ownerImage', label: 'Owner photo', url: (t) => t.ownerImage, fmt: 'JPEG' },
+  { key: 'iconImage', label: 'Icon player photo', url: (t) => t.iconPlayerImage, fmt: 'JPEG' },
 ];
 
 const PLAYER_FIELDS = [
-  { key: 'name',   label: 'Player',     get: (p) => p.name || '' },
-  { key: 'role',   label: 'Role',       get: (p) => p.role || '' },
-  { key: 'status', label: 'Status',     get: (p) => p.status || '' },
-  { key: 'price',  label: 'Sold price', get: (p) => money(p.soldPrice) },
+  { key: 'name', label: 'Player', get: (p) => p.name || '' },
+  { key: 'role', label: 'Role', get: (p) => p.role || '' },
+  { key: 'status', label: 'Status', get: (p) => p.status || '' },
+  { key: 'price', label: 'Sold price', get: (p) => money(p.soldPrice) },
 ];
 
 const DEFAULTS = {
@@ -169,13 +171,25 @@ export default function TeamsPdfExport({ teams = [], auctionName = 'All auctions
           }
 
           if (playerFields.length && (t.players || []).length) {
+            const squad = [...t.players].sort((a, b) => retainRank(t, a) - retainRank(t, b));
             autoTable(doc, {
               startY: y,
               head: [['#', ...playerFields.map((f) => f.label)]],
-              body: t.players.map((p, i) => [i + 1, ...playerFields.map((f) => f.get(p))]),
+              body: squad.map((p, i) => [
+                i + 1,
+                ...playerFields.map((f) => (f.key === 'price' && retainRank(t, p) < 2 ? 'Retained' : f.get(p))),
+              ]),
               styles: { fontSize: 9, cellPadding: 4 },
               headStyles: { fillColor: [30, 41, 59] },
               margin: { left: margin, right: margin },
+              didParseCell: (d) => {
+                if (d.section !== 'body' || retainRank(t, squad[d.row.index]) > 1) return;
+                const key = playerFields[d.column.index - 1]?.key;   // column 0 is "#"
+                if (key === 'name' || key === 'price') {
+                  d.cell.styles.textColor = [124, 58, 237];          // purple
+                  d.cell.styles.fontStyle = 'bold';
+                }
+              },
             });
             y = doc.lastAutoTable.finalY + 28;
           } else {
@@ -215,81 +229,81 @@ export default function TeamsPdfExport({ teams = [], auctionName = 'All auctions
       onClick={onClose}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: 24, zIndex: 1000 }}
     >
-    <div
-      role="dialog" aria-modal="true" aria-label="Export teams to PDF"
-      onClick={(e) => e.stopPropagation()}
-      style={{ width: '100%', maxWidth: 640, background: 'var(--bg2, #1e293b)', color: 'var(--text, inherit)', border: '1px solid var(--border, #334155)', borderRadius: 10, padding: 20 }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ margin: 0 }}>Export teams to PDF</h3>
-        <button onClick={onClose} aria-label="Close" style={{ padding: '4px 10px' }}>Close</button>
-      </div>
-      {error && <p role="alert" style={{ color: '#b91c1c' }}>{error}</p>}
-
-      <div style={box}>
-        <div style={legend}>Title</div>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} style={{ width: '100%', padding: 6 }} />
-      </div>
-
-      <div style={box}>
-        <div style={legend}>Layout</div>
-        <div style={row}>
-          <Check checked={layout === 'detailed'} onChange={() => setLayout('detailed')}>One section per team, with players</Check>
-          <Check checked={layout === 'summary'} onChange={() => setLayout('summary')}>One summary table (a row per team)</Check>
+      <div
+        role="dialog" aria-modal="true" aria-label="Export teams to PDF"
+        onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 640, background: 'var(--bg2, #1e293b)', color: 'var(--text, inherit)', border: '1px solid var(--border, #334155)', borderRadius: 10, padding: 20 }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h3 style={{ margin: 0 }}>Export teams to PDF</h3>
+          <button onClick={onClose} aria-label="Close" style={{ padding: '4px 10px' }}>Close</button>
         </div>
-        <div style={{ ...row, marginTop: 10 }}>
-          <Check checked={orientation === 'portrait'} onChange={() => setOrientation('portrait')}>Portrait</Check>
-          <Check checked={orientation === 'landscape'} onChange={() => setOrientation('landscape')}>Landscape</Check>
-        </div>
-      </div>
+        {error && <p role="alert" style={{ color: '#b91c1c' }}>{error}</p>}
 
-      <div style={box}>
-        <div style={legend}>Team fields</div>
-        <div style={row}>
-          {TEAM_FIELDS.map((f) => (
-            <Check key={f.key} disabled={f.locked} checked={f.locked || teamKeys.includes(f.key)}
-              onChange={() => toggle(teamKeys, setTeamKeys, f.key)}>{f.label}</Check>
-          ))}
-        </div>
-      </div>
-
-      <div style={box}>
-        <div style={legend}>Images</div>
-        <div style={row}>
-          {IMAGE_FIELDS.map((f) => (
-            <Check key={f.key} checked={imageKeys.includes(f.key)}
-              onChange={() => toggle(imageKeys, setImageKeys, f.key)}>{f.label}</Check>
-          ))}
-        </div>
-      </div>
-
-      {layout === 'detailed' && (
         <div style={box}>
-          <div style={legend}>Player columns</div>
+          <div style={legend}>Title</div>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} style={{ width: '100%', padding: 6 }} />
+        </div>
+
+        <div style={box}>
+          <div style={legend}>Layout</div>
           <div style={row}>
-            {PLAYER_FIELDS.map((f) => (
-              <Check key={f.key} checked={playerKeys.includes(f.key)}
-                onChange={() => toggle(playerKeys, setPlayerKeys, f.key)}>{f.label}</Check>
+            <Check checked={layout === 'detailed'} onChange={() => setLayout('detailed')}>One section per team, with players</Check>
+            <Check checked={layout === 'summary'} onChange={() => setLayout('summary')}>One summary table (a row per team)</Check>
+          </div>
+          <div style={{ ...row, marginTop: 10 }}>
+            <Check checked={orientation === 'portrait'} onChange={() => setOrientation('portrait')}>Portrait</Check>
+            <Check checked={orientation === 'landscape'} onChange={() => setOrientation('landscape')}>Landscape</Check>
+          </div>
+        </div>
+
+        <div style={box}>
+          <div style={legend}>Team fields</div>
+          <div style={row}>
+            {TEAM_FIELDS.map((f) => (
+              <Check key={f.key} disabled={f.locked} checked={f.locked || teamKeys.includes(f.key)}
+                onChange={() => toggle(teamKeys, setTeamKeys, f.key)}>{f.label}</Check>
             ))}
           </div>
         </div>
-      )}
 
-      <div style={box}>
-        <div style={legend}>Teams to include ({chosenTeams.length} of {teams.length})</div>
-        <div style={row}>
-          {teams.map((t) => (
-            <Check key={t._id} checked={!selectedIds || selectedIds.includes(t._id)} onChange={() => toggleTeam(t._id)}>
-              {t.name}
-            </Check>
-          ))}
+        <div style={box}>
+          <div style={legend}>Images</div>
+          <div style={row}>
+            {IMAGE_FIELDS.map((f) => (
+              <Check key={f.key} checked={imageKeys.includes(f.key)}
+                onChange={() => toggle(imageKeys, setImageKeys, f.key)}>{f.label}</Check>
+            ))}
+          </div>
         </div>
-      </div>
 
-      <button onClick={generate} disabled={busy || !chosenTeams.length} style={{ padding: '8px 18px' }}>
-        {busy ? 'Building PDF...' : 'Download PDF'}
-      </button>
-    </div>
+        {layout === 'detailed' && (
+          <div style={box}>
+            <div style={legend}>Player columns</div>
+            <div style={row}>
+              {PLAYER_FIELDS.map((f) => (
+                <Check key={f.key} checked={playerKeys.includes(f.key)}
+                  onChange={() => toggle(playerKeys, setPlayerKeys, f.key)}>{f.label}</Check>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div style={box}>
+          <div style={legend}>Teams to include ({chosenTeams.length} of {teams.length})</div>
+          <div style={row}>
+            {teams.map((t) => (
+              <Check key={t._id} checked={!selectedIds || selectedIds.includes(t._id)} onChange={() => toggleTeam(t._id)}>
+                {t.name}
+              </Check>
+            ))}
+          </div>
+        </div>
+
+        <button onClick={generate} disabled={busy || !chosenTeams.length} style={{ padding: '8px 18px' }}>
+          {busy ? 'Building PDF...' : 'Download PDF'}
+        </button>
+      </div>
     </div>
   );
 }
