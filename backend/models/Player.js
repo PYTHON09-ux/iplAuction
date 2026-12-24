@@ -7,7 +7,7 @@ const playerSchema = new mongoose.Schema({
   soldPrice: { type: Number, default: null },
   team: { type: mongoose.Schema.Types.ObjectId, ref: 'Team', default: null },
   auctionEvent: { type: mongoose.Schema.Types.ObjectId, ref: 'AuctionEvent', default: null },
-  status: { type: String, enum: ['Available', 'Sold', 'Unsold'], default: 'Available' },
+  status: { type: String, enum: ['Available', 'Sold', 'Unsold', 'Retained'], default: 'Available' },
   battingStyle: { type: String, enum: ['Right-Hand', 'Left-Hand'], default: 'Right-Hand' },
   bowlingStyle: { type: String, default: 'Right-Arm' },
   nationality: { type: String, default: 'Indian' },

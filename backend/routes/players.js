@@ -4,6 +4,7 @@ const Player = require('../models/Player');
 const PlayerRegistration = require('../models/PlayerRegistration');
 const auth = require('../middleware/auth');
 const { uploadPlayer, cloudinary } = require('../middleware/cloudinary');
+const Team = require('../models/Team');
 
 // the admin form sends objects and lists as JSON text; turn them back into real values
 function readJsonFields(body) {
@@ -64,6 +65,8 @@ router.put('/:id', auth, uploadPlayer.single('image'), async (req, res) => {
       data.imagePublicId = req.file.filename;
     }
     const updated = await Player.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true }).populate('team', 'name shortName color');
+    await Team.updateMany({ ownerPlayer: updated._id, ownerImagePublicId: { $in: ['', null] } }, { ownerImage: updated.imageUrl, owner: updated.name });
+await Team.updateMany({ iconPlayer: updated._id }, { iconPlayerImage: updated.imageUrl, iconPlayerName: updated.name });
     res.json(updated);
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
@@ -74,6 +77,7 @@ router.delete('/:id', auth, async (req, res) => {
   try {
     const player = await Player.findById(req.params.id);
     if (!player) return res.status(404).json({ error: 'Player not found' });
+    if (player.status === 'Retained') return res.status(400).json({ error: 'Remove this player as owner or icon in the team first' });
     const p = player.toObject();
 
     // use their registration if they have one, otherwise make one
@@ -110,6 +114,7 @@ router.put('/:id/reset', auth, async (req, res) => {
   try {
     const player = await Player.findById(req.params.id);
     if (!player) return res.status(404).json({ error: 'Player not found' });
+    if (player.status === 'Retained') return res.status(400).json({ error: 'Remove this player as owner or icon in the team first' });
     player.status = 'Available'; player.soldPrice = null; player.team = null;
     await player.save();
     res.json(player);

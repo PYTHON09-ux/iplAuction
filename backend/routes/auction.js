@@ -415,6 +415,7 @@ router.post('/reset-player', auth, async (req, res) => {
 
       const p0 = await Player.findById(playerId).session(s);
       if (!p0) throw new AuctionError(404, 'Player not found', 'PLAYER_NOT_FOUND');
+      if (p0.status === 'Retained') throw new AuctionError(409, 'Remove this player as owner or icon in the team first', 'PLAYER_RETAINED');
       if (await AuctionSession.exists({ player: p0._id, status: { $in: ['Active', 'Paused'] } }).session(s)) {
         throw new AuctionError(409, 'This player is on the block right now. Mark the auction Sold or Unsold first', 'PLAYER_ON_BLOCK');
       }

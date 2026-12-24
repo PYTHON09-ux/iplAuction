@@ -41,8 +41,13 @@ router.post('/reset', auth, async (req, res) => {
   try {
     const { auctionEvent } = req.body;
     const filter = auctionEvent ? { auctionEvent } : {};
-    await Player.updateMany(filter, { status: 'Available', soldPrice: null, team: null });
-    await Team.updateMany(filter, [{ $set: { remainingBudget: '$budget', players: [] } }]);
+    await Player.updateMany({ ...filter, status: { $ne: 'Retained' } }, { status: 'Available', soldPrice: null, team: null });
+    await Team.updateMany(filter, [{
+      $set: {
+        remainingBudget: '$budget',
+        players: { $setUnion: [{ $filter: { input: ['$ownerPlayer', '$iconPlayer'], cond: { $ne: ['$$this', null] } } }, []] },
+      }
+    }]);
     await AuctionSession.deleteMany(filter);
     res.json({ message: '✅ Auction reset successfully.' });
   } catch (err) { res.status(500).json({ error: err.message }); }

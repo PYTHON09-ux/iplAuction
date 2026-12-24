@@ -3,6 +3,7 @@ const router = express.Router();
 const Team = require('../models/Team');
 const Player = require('../models/Player');
 const auth = require('../middleware/auth');
+const { linkRetained } = require('../utils/retained');
 const { teamUpload, stripServerOwned, applyTeamImages, destroyImages, uploadedIds, teamImageIds } = require('../utils/teamImages');
 
 // GET all teams (public)
@@ -27,9 +28,13 @@ router.get('/:id', async (req, res) => {
 // POST create team with optional logo, owner photo and icon player photo (admin only)
 router.post('/', auth, teamUpload, async (req, res) => {
   try {
-    const team = new Team(stripServerOwned({ ...req.body }));
+    const body = stripServerOwned({ ...req.body });
+    ['ownerPlayer', 'iconPlayer'].forEach(k => { if (body[k] === '') body[k] = null; });
+    const team = new Team(body);
     applyTeamImages(req, team);
+    const commit = await linkRetained(team);
     await team.save();
+    await commit();
     res.status(201).json(team);
   } catch (err) {
     await destroyImages(uploadedIds(req));          // do not leave uploaded images behind when the team was not saved
@@ -61,6 +66,7 @@ router.delete('/:id', auth, async (req, res) => {
     const team = await Team.findById(req.params.id);
     if (!team) return res.status(404).json({ error: 'Team not found' });
     await destroyImages(teamImageIds(team));
+    await Player.updateMany({ team: team._id, status: 'Retained' }, { inAuction: true });
     await Player.updateMany({ team: team._id }, { team: null, status: 'Available', soldPrice: null });
     await team.deleteOne();
     res.json({ message: 'Team deleted and players reset' });
