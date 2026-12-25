@@ -36,11 +36,14 @@ function currentRoute() {
   return r;
 }
 
+// pages that work on one auction: they open only after an auction has been selected
+const NEEDS_EVENT = ['dashboard', 'auction', 'players', 'teams', 'history', 'broadcast'];
+
 function AdminApp() {
-  const { admin, authLoading } = useApp();
+  const { admin, authLoading, activeEvent, eventRestoring } = useApp();
   const [page, setPage] = useState('dashboard');
 
-  if (authLoading) {
+  if (authLoading || (admin && eventRestoring)) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
         <div style={{ textAlign: 'center', color: 'var(--text3)' }}>
@@ -52,6 +55,9 @@ function AdminApp() {
   }
 
   if (!admin) return <AuthPage />;
+
+  // no auction selected: the Auctions page is where to start, and the page you asked for opens as soon as an auction is selected
+  const current = !activeEvent && NEEDS_EVENT.includes(page) ? 'events' : page;
 
   const pages = {
     dashboard: <Dashboard setPage={setPage} />,
@@ -66,9 +72,9 @@ function AdminApp() {
 
   return (
     <div className="app-layout">
-      <Sidebar page={page} setPage={setPage} />
+      <Sidebar page={current} setPage={setPage} />
       <main className="main-content">
-        {pages[page] || pages.dashboard}
+        {pages[current] || pages.events}
       </main>
       <Toast />
     </div>
