@@ -636,6 +636,17 @@ const CSS = `
 
 /* keep logos whole, not cropped */
 .vp.vp .vp-tlogo img[src*=".png" i]{object-fit:contain}
+
+/* zoom PNG logos past their built-in margin: change these numbers to taste */
+.vp.vp{--zoom-big:1.6;--zoom-small:1.35}
+
+/* team slide, tournament logo, transition */
+.vp.vp.vp .tm-left .sp-card img[src*=".png" i],
+.vp.vp.vp .bn img[src*=".png" i],
+.vp.vp.vp .wipe-logo[src*=".png" i]{scale:var(--zoom-big)}
+
+/* logos in the small boxes: teams, purse, results */
+.vp.vp.vp .vp-tlogo img[src*=".png" i]{scale:var(--zoom-small)}
 }
 `;
 
