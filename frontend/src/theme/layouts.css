@@ -44,3 +44,13 @@
 .vp.vp[data-layout=strips] .pl-card{flex-direction:row;flex-wrap:wrap;justify-content:center;border-top:0;border-bottom:5px solid var(--gold);border-radius:0}
 .vp.vp[data-layout=strips] .pl-ph{border-radius:0;clip-path:polygon(0 0,100% 0,100% 85%,0 100%)}
 }
+
+/* ───── keep every slide inside the stage (broadcast and regular loop) ───── */
+.vp.vp .stg>.wipe{position:absolute;inset:0;z-index:30}
+.vp.vp .fit{width:100%}
+@media (min-width:861px){
+.vp.vp .vp-stage:has(>.stg){grid-template-rows:minmax(0,1fr)}
+.vp.vp .vp-stage>.stg{grid-row:1/-1;display:flex;flex-direction:column;min-height:0;min-width:0}
+.vp.vp .stg>.deck{flex:1;min-height:0;min-width:0}
+.vp.vp .fit>.slide{max-height:none}
+}

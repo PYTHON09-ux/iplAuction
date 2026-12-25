@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback, createContext, useContext } from 'react';
+import { useEffect, useLayoutEffect, useState, useRef, useCallback, createContext, useContext } from 'react';
 import { api, formatCurrency, ROLE_COLORS, sponsorImg } from '../utils/api';
 import ChatPanel from '../components/ChatPanel.jsx';
 import TeamPortal from './TeamPortal.jsx';
@@ -609,6 +609,7 @@ const CSS = `
   .vp.fs .vp-stage{display:grid;grid-template-columns:1fr;grid-template-rows:36% 1fr}
   .vp.fs .vp-photo{height:auto;min-height:0;max-height:none}
   .vp.fs .vp-info{overflow-y:auto}
+  .vp .stg>.wipe,.vp .deck>.wipe,.vp .vp-stage>.wipe{position:absolute;inset:0;z-index:30;overflow:hidden;pointer-events:none}
 }
 `;
 
@@ -909,6 +910,32 @@ function chunkEqual(list, per) {
   return out;
 }
 
+
+/* shrinks a slide that is taller than the stage (desktop and TV only) */
+function FitSlide({ children }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    const deck = box.parentElement;
+    const slide = box.querySelector(':scope > .slide');
+    if (!slide) return undefined;            // the full view result slide sizes itself
+    const fit = () => {
+      box.style.transform = '';
+      if (window.matchMedia('(max-width: 860px)').matches) return;
+      const cs = getComputedStyle(deck);
+      const room = deck.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const scale = Math.min(1, room / slide.scrollHeight);
+      if (scale < 1) box.style.transform = `scale(${scale})`;
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(deck);
+    ro.observe(slide);
+    fit();
+    return () => ro.disconnect();
+  }, []);
+  return <div ref={ref} className={children.some(Boolean) ? 'fit' : undefined}>{children}</div>;
+}
+
 /* The slides keep cycling forever; a wipe covers every change.
 
    Before the auction starts, each round of the loop is:
@@ -1012,7 +1039,7 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen, lead, pin, las
   return (
     <div className="deck" style={{ '--base': wipe ? '.55s' : '.05s' }}>
       {wipe > 0 && <Wipe key={wipe} />}
-      <div className="slide-wrap" key={shown} style={{ display: 'contents' }}>
+      <FitSlide key={shown}>
         {cur.t === 'pause' && <PauseSlide player={cur.lead.player} bid={cur.lead.bid} teamName={cur.lead.teamName} />}
         {cur.t === 'result' && <ResultSlide last={cur.lead.last} />}
         {cur.t === 'id' && <IdentitySlide event={event} players={players} teams={teams} />}
@@ -1022,7 +1049,7 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen, lead, pin, las
         {cur.t === 'purse' && <PurseSlide teams={teams} />}
         {cur.t === 'partners' && <PartnersSlide sponsors={sponsors} />}
         {cur.t === 'sp' && <SponsorSlide s={cur.s} />}
-      </div>
+      </FitSlide>
       {n > 1 && (
         <div className="deck-dots">
           {n <= 14 ? slides.map((_, k) => <i key={k} className={k === idx ? 'on' : ''} />) : <span>{idx + 1} / {n}</span>}
