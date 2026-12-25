@@ -119,7 +119,7 @@ function useIsMobile(q = '(max-width: 860px)') {
 
 /* returns the value to show and a counter that bumps when the wipe should play.
    The shown value changes half way through the wipe, while the screen is covered. */
-function useSwap(target, ms = 480) {
+function useSwap(target, ms = 720) {
   const [shown, setShown] = useState(target);
   const [wipe, setWipe] = useState(0);
   const first = useRef(true);
@@ -1037,7 +1037,7 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen, lead, pin, las
   }
   const idx = shown % n;
   return (
-    <div className="deck" style={{ '--base': wipe ? '.55s' : '.05s' }}>
+    <div className="deck" style={{ '--base': wipe ? '.9s' : '.05s' }}>
       {wipe > 0 && <Wipe key={wipe} />}
       <FitSlide key={shown}>
         {cur.t === 'pause' && <PauseSlide player={cur.lead.player} bid={cur.lead.bid} teamName={cur.lead.teamName} />}
@@ -1122,18 +1122,19 @@ function PauseSlide({ player, bid, teamName }) {
 /* the stage that fills the page whenever no player is being bid for.
    While paused, or after a player was sold / unsold, the loop opens with a full view slide.
    When the admin pinned a slide on the broadcast controller (`pin`), only that slide is shown. */
-function Stage({ event, sponsors, teams, players, stats, last, fullscreen, paused, player, bid, teamName, pre, pin }) {
-  const lead = pin ? null : paused
+function Stage({ event, sponsors, teams, players, last, fullscreen, paused, player, bid, teamName, pre, pin }) {
+  const [shownPin, pinWipe] = useSwap(pin);
+  const lead = shownPin ? null : paused
     ? { t: 'pause', player, bid, teamName }
     : last && !pre ? { t: 'result', last } : null;
-  const label = pin ? 'Live broadcast' : paused ? 'Auction paused' : pre ? 'Auction starts soon' : 'Next player coming up';
-  const pinKey = pin ? `${pin.mode}|${pin.playersBy}|${pin.playersValue}|${pin.rev}` : '';
+  const label = shownPin ? 'Live broadcast' : paused ? 'Auction paused' : pre ? 'Auction starts soon' : 'Next player coming up';
+  const pinKey = shownPin ? `${shownPin.mode}|${shownPin.playersBy}|${shownPin.playersValue}|${shownPin.rev}` : '';
   return (
     <div className="stg">
       <Scene />
       <div className="stg-top"><span className="stg-pill"><span className="dot" style={{ background: 'var(--gold)', boxShadow: 'none' }} />{label}</span></div>
-      <Deck key={pinKey} event={event} sponsors={sponsors} teams={teams} players={players} pre={pre} fullscreen={fullscreen} lead={lead} pin={pin} last={last} />
-      {pin && <Wipe key={`w-${pinKey}`} />}
+      <Deck key={pinKey} event={event} sponsors={sponsors} teams={teams} players={players} pre={pre} fullscreen={fullscreen} lead={lead} pin={shownPin} last={last} />
+      {pinWipe > 0 && <Wipe key={`w-${pinWipe}`} />}
     </div>
   );
 }
@@ -1296,7 +1297,7 @@ function ViewerMain({ token }) {
     if (shownKey === liveKey) return;
     if (liveKey === 'stage') { setShownKey('stage'); return; }    // leaving the bid: switch straight away
     setStageWipe(w => w + 1);
-    const t = setTimeout(() => setShownKey(liveKey), 480);
+    const t = setTimeout(() => setShownKey(liveKey), 720);
     return () => clearTimeout(t);
   }, [liveKey, shownKey, !!data]); // eslint-disable-line
 

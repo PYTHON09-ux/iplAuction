@@ -1,25 +1,23 @@
-/* Screen is fully covered at 0.48s, when the viewer swaps its content. Colours come from the theme. */
-.wipe{position:absolute;inset:0;z-index:30;overflow:hidden;pointer-events:none}
-.wipe i{position:absolute;display:block;will-change:transform,clip-path;background:linear-gradient(110deg,var(--pn2),var(--pn1));animation-duration:1.2s;animation-timing-function:cubic-bezier(.76,0,.24,1);animation-fill-mode:both;animation-delay:calc(var(--n) * 25ms)}
+/* 1.8s transition. The screen is fully covered at 0.72s, when the viewer swaps its content.
+   Only transform and opacity are animated, which keeps it smooth on TVs and laptops. */
+.wipe.wipe{position:absolute;inset:0;z-index:30;overflow:hidden;pointer-events:none}
+.wipe i{position:absolute;display:block;will-change:transform;backface-visibility:hidden;background:linear-gradient(110deg,var(--pn2),var(--pn1));animation:1.8s cubic-bezier(.65,0,.35,1) both;animation-delay:calc(var(--n) * 25ms)}
 .wipe i:nth-of-type(2){background:var(--accent)}
 .wipe i:nth-of-type(3){background:var(--gold)}
 .wipe i:nth-of-type(4){background:linear-gradient(110deg,var(--pn1),var(--pn2))}
 
-/* slash: angled panels sweep across */
 [data-wipe=slash] .wipe i{top:-5%;bottom:-5%;left:-30%;width:160%;animation-name:wSlash}
-@keyframes wSlash{0%{transform:translateX(-120%) skewX(-18deg)}32%,56%{transform:translateX(0) skewX(-18deg)}100%{transform:translateX(120%) skewX(-18deg)}}
+@keyframes wSlash{0%{transform:translate3d(-120%,0,0) skewX(-18deg)}35%,55%{transform:translate3d(0,0,0) skewX(-18deg)}100%{transform:translate3d(120%,0,0) skewX(-18deg)}}
 
-/* shutter: four bars from alternate sides */
 [data-wipe=shutter] .wipe i{left:0;width:100%;height:25.6%;top:calc(var(--n) * 25%);background:linear-gradient(90deg,var(--pn2),var(--pn1) 60%,var(--accent));border-bottom:4px solid var(--gold);animation-name:wLeft}
 [data-wipe=shutter] .wipe i:nth-of-type(even){animation-name:wRight}
-@keyframes wLeft{0%{transform:translateX(-105%)}32%,56%{transform:none}100%{transform:translateX(105%)}}
-@keyframes wRight{0%{transform:translateX(105%)}32%,56%{transform:none}100%{transform:translateX(-105%)}}
+@keyframes wLeft{0%{transform:translate3d(-105%,0,0)}35%,55%{transform:translate3d(0,0,0)}100%{transform:translate3d(105%,0,0)}}
+@keyframes wRight{0%{transform:translate3d(105%,0,0)}35%,55%{transform:translate3d(0,0,0)}100%{transform:translate3d(-105%,0,0)}}
 
-/* iris: rings burst from the centre and close to the side */
-[data-wipe=iris] .wipe i{inset:0;animation-name:wIris}
-@keyframes wIris{0%{clip-path:circle(0 at 50% 50%)}32%,56%{clip-path:circle(150% at 50% 50%)}100%{clip-path:circle(0 at 115% 50%)}}
+[data-wipe=iris] .wipe i{left:50%;top:50%;width:250%;aspect-ratio:1;border-radius:50%;animation-name:wIris}
+@keyframes wIris{0%{transform:translate(-50%,-50%) scale(0)}35%,55%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,-50%) scale(0)}}
 
-.wipe-logo{position:absolute;left:50%;top:50%;width:min(34%,340px);max-height:40%;object-fit:contain;filter:drop-shadow(0 12px 30px rgba(0,0,0,.6));animation:wLogo 1.2s cubic-bezier(.22,1,.36,1) both}
-@keyframes wLogo{0%,20%{opacity:0;transform:translate(-50%,-50%) scale(.5)}40%,62%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%,100%{opacity:0;transform:translate(-50%,-50%) scale(1.35)}}
+.wipe-logo{position:absolute;left:50%;top:50%;width:min(34%,340px);max-height:40%;object-fit:contain;animation:wLogo 1.8s cubic-bezier(.22,1,.36,1) both}
+@keyframes wLogo{0%,22%{opacity:0;transform:translate(-50%,-50%) scale(.7)}40%,60%{opacity:1;transform:translate(-50%,-50%) scale(1)}78%,100%{opacity:0;transform:translate(-50%,-50%) scale(1.15)}}
 .wipe-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-@media (prefers-reduced-motion:reduce){.wipe{display:none}}
+@media (prefers-reduced-motion:reduce){.wipe.wipe{display:none}}
