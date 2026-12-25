@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { broadcastApi } from '../utils/broadcastApi';
 
 /* Admin page: decide what the big screen (the viewer page) shows.
-   Add it to the admin menu as <BroadcastController />. It lets you pick the auction itself.
+   It always works on the auction selected in the sidebar, so there is no second auction picker here.
    (Or pass the event's viewer token: <BroadcastController token={event.viewerToken} />) */
 
 const SCREENS = [
@@ -34,36 +34,16 @@ const hint = { margin: '0 0 14px', color: 'var(--text3)', fontSize: '0.84rem', l
 
 export default function BroadcastController({ token: tokenProp }) {
   const { activeEvent } = useApp();          // the auction chosen in the sidebar
-  const [events, setEvents] = useState([]);
-  const [eventId, setEventId] = useState(() => {
-    if (activeEvent?._id) return activeEvent._id;
-    try { return localStorage.getItem('bc-event') || ''; } catch (e) { return ''; }
-  });
   const [bc, setBc] = useState(null);
   const [live, setLive] = useState(null);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
 
-  /* the auctions to choose from (skipped when a token is passed in) */
-  useEffect(() => {
-    if (tokenProp) return;
-    api.getEvents()
-      .then(list => {
-        const arr = Array.isArray(list) ? list : [];
-        setEvents(arr);
-        setEventId(id => (id && arr.some(e => e._id === id) ? id : (arr[0]?._id || '')));
-      })
-      .catch(e => setErr(e.message));
-  }, [tokenProp]);
+  const token = tokenProp ? String(tokenProp).trim() : (activeEvent?.viewerToken || '');
 
-  const event = events.find(e => e._id === eventId);
-  const token = tokenProp ? String(tokenProp).trim() : (event?.viewerToken || '');
-
-  const pickEvent = (id) => {
-    setEventId(id); setBc(null); setLive(null);
-    try { localStorage.setItem('bc-event', id); } catch (e) { /* not remembered */ }
-  };
+  // the auction changed: forget everything that belonged to the previous one at once
+  useEffect(() => { setBc(null); setLive(null); setErr(''); }, [token]);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -125,22 +105,11 @@ export default function BroadcastController({ token: tokenProp }) {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const last = live?.history?.[0];
 
-  const picker = !tokenProp && (
-    <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: 14 }}>
-      <label htmlFor="bc-event" style={{ fontWeight: 600 }}>Auction</label>
-      <select id="bc-event" className="form-control" value={eventId} onChange={e => pickEvent(e.target.value)} style={{ maxWidth: 340 }}>
-        {events.map(e => <option key={e._id} value={e._id}>{e.name}{e.season ? `, season ${e.season}` : ''}</option>)}
-      </select>
-      {events.length === 0 && !err && <span style={{ color: 'var(--text3)' }}>No auctions yet.</span>}
-    </div>
-  );
-
   if (!token) {
     return (
       <div>
-        <div className="page-header"><h1>📡 Broadcast controller</h1><p>Choose what the big screen shows</p></div>
+        <div className="page-header"><h1>📡 Broadcast controller</h1><p>Select an auction first</p></div>
         {err && <div style={{ ...card, borderColor: 'var(--red)', color: 'var(--red)', padding: 14 }}>{err}</div>}
-        {picker}
       </div>
     );
   }
@@ -153,14 +122,16 @@ export default function BroadcastController({ token: tokenProp }) {
   return (
     <div>
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-        <div><h1>📡 Broadcast controller</h1><p>Choose what the big screen shows. A click goes on screen within a few seconds.</p></div>
+        <div>
+          <h1>📡 Broadcast controller</h1>
+          <p>{activeEvent?.name ? `${activeEvent.name}. ` : ''}Choose what the big screen shows. A click goes on screen within a few seconds.</p>
+        </div>
         <div style={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.88rem' }}>
           {saving && <span style={{ color: 'var(--text3)' }}>Saving…</span>}
           {note && <span style={{ color: 'var(--green)' }}>{note}</span>}
         </div>
       </div>
 
-      {picker}
       {err && <div style={{ ...card, borderColor: 'var(--red)', color: 'var(--red)', padding: 14 }}>{err}</div>}
 
       <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
