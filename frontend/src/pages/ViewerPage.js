@@ -610,6 +610,9 @@ const CSS = `
   .vp.fs .vp-photo{height:auto;min-height:0;max-height:none}
   .vp.fs .vp-info{overflow-y:auto}
   .vp .stg>.wipe,.vp .deck>.wipe,.vp .vp-stage>.wipe{position:absolute;inset:0;z-index:30;overflow:hidden;pointer-events:none}
+  /* PNG logos: no box behind them. Other formats keep the current style. */
+.vp.vp .sp-card:has(> img[src*=".png" i]){background:none;border:0;box-shadow:none}
+.vp.vp .vp-tlogo:has(> img[src*=".png" i]){background:transparent!important;border:0;box-shadow:none}
 }
 `;
 
