@@ -22,7 +22,7 @@ const uploadedUrl = (req) => (req.files?.logo?.[0] || req.files?.image?.[0])?.pa
 
 // Only these fields can be changed on an auction. Everything else the browser sends
 // (teams, players, viewerToken, _id, timestamps ...) is ignored.
-const EVENT_FIELDS = ['name', 'description', 'season', 'status', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement', 'categoryCapEnabled', 'categoryCaps'];
+const EVENT_FIELDS = ['name', 'description', 'season','themeId', 'transitionUrl', 'status', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement', 'categoryCapEnabled', 'categoryCaps'];
 const NUMERIC = new Set(['defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement']);
 
 function pickEventFields(body = {}) {
@@ -114,6 +114,8 @@ router.get('/:token/live', async (req, res) => {
         logo: event.logo,
         status: event.status,
         viewerToken: event.viewerToken,
+        themeId: event.themeId, 
+        transitionUrl: event.transitionUrl
       },
       teams,
       players,

@@ -5,6 +5,8 @@ import TeamPortal from './TeamPortal.jsx';
 import RegisterPage from './RegisterPage.jsx';
 import AuctioneerPortal from './AuctioneerPortal.jsx';
 import { broadcastApi } from '../utils/broadcastApi';
+import Wipe, { WipeCtx } from '../theme/ThemedWipe';
+import { getTheme, themeVars } from '../theme/themes';
 
 const RESULT_MS = 7000;
 /* The cinematic screens (sold, unsold) run in any fullscreen view.
@@ -64,7 +66,7 @@ const statList = s => !s ? [] : [
 ].filter(Boolean);
 
 /* theme is shared by the page and by every screen drawn on top of it */
-const ThemeCtx = createContext({ theme: 'dark', toggle: () => {} });
+const ThemeCtx = createContext({ theme: 'dark', toggle: () => { } });
 function ThemeBtn({ className = 'vp-ibtn' }) {
   const { theme, toggle } = useContext(ThemeCtx);
   return (
@@ -100,8 +102,7 @@ const Scene = () => (
   </div>
 );
 
-/* transition: a navy panel with a gold edge sweeps across, the content changes while it covers the screen */
-const Wipe = () => <div className="wipe" aria-hidden="true"><i /></div>;
+
 
 function useIsMobile(q = '(max-width: 860px)') {
   const get = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(q).matches : false);
@@ -195,10 +196,6 @@ const CSS = `
 .scene-h{position:absolute;inset:0 -60px;background:repeating-linear-gradient(115deg,var(--bc-hatch) 0 1px,transparent 1px 28px);animation:hatchMove 3.2s linear infinite}
 .vp.fs>.scene{z-index:0}
 
-/* ── transition wipe ── */
-.wipe{position:absolute;inset:0;z-index:30;overflow:hidden;pointer-events:none}
-.wipe i{position:absolute;top:-6%;bottom:-6%;left:-220%;width:220%;background:linear-gradient(100deg,#060e26,#0f2a6b);border-right:14px solid var(--gold);will-change:transform;backface-visibility:hidden;animation:wipePass 1.2s cubic-bezier(.45,.05,.55,.95) both}
-
 /* ── navy photo panel with a gold slanted edge ── */
 .pnwrap{position:relative;z-index:2;min-height:0;background:var(--gold);clip-path:polygon(0 0,100% 0,95.5% 100%,0 100%);animation:phIn .8s ease both}
 .pn{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:clamp(18px,4vh,48px) clamp(18px,3vw,44px);background:linear-gradient(160deg,var(--pn1),var(--pn2));clip-path:polygon(0 0,100% 0,94.4% 100%,0 100%);color:#fff;overflow:hidden}
@@ -212,7 +209,7 @@ const CSS = `
 .ov{position:absolute;inset:0;z-index:40;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);color:var(--bc-text);background:var(--bc-bg);overflow:hidden;animation:ovIn .35s ease both,ovOut .5s ease calc(var(--dur,6s) - .5s) forwards}
 .ov>*{position:relative;z-index:2}
 .ov>.scene{position:absolute;z-index:0}
-.ov>.wipe{position:absolute;z-index:30}
+
 .ov .rv{--base:.75s}
 .ov-body{display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,22px);padding:clamp(22px,4vw,72px) clamp(22px,4vw,72px) clamp(22px,4vw,72px) clamp(10px,1vw,20px);min-width:0}
 .kick{display:flex;align-items:center;gap:10px;font-size:clamp(11px,1.15vw,15px);font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
@@ -246,7 +243,7 @@ const CSS = `
 .vp-ibtn:hover{color:var(--text);border-color:var(--line2)}
 .vp-hero{position:relative;flex-shrink:0;margin:12px 18px 10px;border-radius:var(--r);overflow:hidden;display:flex;align-items:center;gap:clamp(16px,3vw,40px);padding:clamp(14px,2.4vh,26px) clamp(16px,3vw,40px) clamp(14px,2.4vh,26px) clamp(20px,3vw,44px);min-height:clamp(170px,27vh,320px);color:#fff;background:linear-gradient(120deg,#060e26,#0c2262 62%,#123288);border:1px solid var(--line2)}
 .vp-hero.compact{min-height:0;padding:10px 18px 10px 22px;gap:16px}
-.vp-hero::before{content:"";position:absolute;inset:0 -60px;background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 1px,transparent 1px 28px);animation:hatchMove 3.2s linear infinite;pointer-events:none}
+.vp-hero::before{content:"";position:absolute;inset:0 -60px;background:linear-gradient(120deg,var(--pn2),var(--pn1)) 0 1px,transparent 1px 28px);animation:hatchMove 3.2s linear infinite;pointer-events:none}
 .vp-hero::after{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(180deg,var(--gold),#3b82f6)}
 .vp-hero-banner{position:relative;z-index:1;flex:0 1 54%;align-self:stretch;display:flex;align-items:center;justify-content:center;min-width:0}
 .vp-hero.compact .vp-hero-banner{flex:0 0 auto;align-self:auto}
@@ -311,13 +308,13 @@ const CSS = `
 .stg.split{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
 .stg>*{position:relative;z-index:2}
 .stg>.scene{position:absolute;z-index:0}
-.stg>.wipe{position:absolute;z-index:30}
+
 .stg-top{position:absolute!important;z-index:6!important;top:14px;right:16px;display:flex;align-items:center;gap:10px}
 .stg-pill{display:inline-flex;align-items:center;gap:9px;padding:7px 15px;border-radius:5px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;background:var(--pn2);color:#fff;border:1px solid var(--gold)}
 .pn.col{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:clamp(8px,1.5vh,14px);padding:clamp(54px,8vh,72px) clamp(40px,6vw,96px) clamp(16px,3vh,32px) clamp(18px,3vw,40px)}
 .pn.col>*{position:relative;z-index:1}
 .deck{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;padding:clamp(46px,6.5vh,62px) clamp(12px,2vw,30px) clamp(26px,3.6vh,36px);min-height:0;overflow:hidden}
-.deck>.wipe{z-index:8}
+
 .slide{position:relative;z-index:2;width:100%;max-height:100%;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6vh,18px)}
 .deck-dots{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:7px;align-items:center;z-index:3;font-size:12px;font-weight:700;color:var(--bc-muted)}
 .deck-dots i{width:7px;height:7px;border-radius:50%;background:var(--bc-line)}
@@ -1121,7 +1118,7 @@ function ViewerMain({ token }) {
 
   const rootRef = useRef(null);
   const [theme, setTheme] = useState(() => {
-    try { const t = localStorage.getItem('vp-theme'); if (t) return t; } catch {}
+    try { const t = localStorage.getItem('vp-theme'); if (t) return t; } catch { }
     return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   });
   const isPopout = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('popout') === '1';
@@ -1150,7 +1147,7 @@ function ViewerMain({ token }) {
 
   /* theme: persist + sync browser UI colour */
   useEffect(() => {
-    try { localStorage.setItem('vp-theme', theme); } catch {}
+    try { localStorage.setItem('vp-theme', theme); } catch { }
     let m = document.querySelector('meta[name=theme-color]');
     if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); }
     m.content = theme === 'light' ? '#ffffff' : '#131a28';
@@ -1233,7 +1230,7 @@ function ViewerMain({ token }) {
   const [sponsors, setSponsors] = useState([]);
   useEffect(() => {
     let alive = true;
-    const load = () => api.getSponsors({ token }).then(r => { if (alive) setSponsors(Array.isArray(r) ? r : []); }).catch(() => {});
+    const load = () => api.getSponsors({ token }).then(r => { if (alive) setSponsors(Array.isArray(r) ? r : []); }).catch(() => { });
     load();
     const id = setInterval(load, 60000);
     return () => { alive = false; clearInterval(id); };
@@ -1244,7 +1241,7 @@ function ViewerMain({ token }) {
     let alive = true;
     const load = () => broadcastApi.get(token)
       .then(r => { if (alive && r && r.mode) setBc(prev => (JSON.stringify(prev) === JSON.stringify(r) ? prev : r)); })
-      .catch(() => {});
+      .catch(() => { });
     load();
     const id = setInterval(load, 2500);
     return () => { alive = false; clearInterval(id); };
@@ -1445,135 +1442,139 @@ function ViewerMain({ token }) {
 
   return (
     <ThemeCtx.Provider value={{ theme, toggle }}>
-      <div className={`vp${fullscreen ? ' fs' : ''}${isPopout ? ' popout' : ''}`} data-theme={theme} ref={rootRef} style={{ '--rc': roleColor }}>
-        {fullscreen && <Scene />}
+      <WipeCtx.Provider value={{ logo: event.logo, video: event.transitionUrl }}>
+        <div className={`vp${fullscreen ? ' fs' : ''}${isPopout ? ' popout' : ''}`} data-theme={theme} data-wipe={getTheme(event.themeId).wipe}
+          data-layout={getTheme(event.themeId).layout}
+          ref={rootRef} style={{ '--rc': roleColor, ...themeVars(event.themeId, theme) }}>
+          {fullscreen && <Scene />}
 
-        {popup && cinematic && <ResultOverlay key={`${popup.player._id}-${popup.type}`} popup={popup} onDismiss={() => setPopup(null)} />}
+          {popup && cinematic && <ResultOverlay key={`${popup.player._id}-${popup.type}`} popup={popup} onDismiss={() => setPopup(null)} />}
 
-        {fullscreen ? (
-          /* no header in fullscreen: only a small floating bar (shows on hover) with exit, theme and live status */
-          <div className="fs-tools">{toolsJsx}</div>
-        ) : (
-          <>
-            <header className="vp-head">
-              <div className="vp-brand">
-                <i className="vp-mark" />
-                <div className="vp-kicker">Live auction{event.season ? `, season ${event.season}` : ''}<b className={dv(event.name).trim()}>{event.name}</b></div>
-              </div>
-              {toolsJsx}
-            </header>
-            <section className={`vp-hero${p ? ' compact' : ''}`}>
-              <div className="vp-hero-banner">
-                {event.logo
-                  ? <Banner src={event.logo} alt={event.name} mh={p ? '84px' : 'clamp(140px,28vh,320px)'} mw={p ? 'min(440px,42vw)' : '100%'} />
-                  : <div className="vp-logo" style={{ width: 72, height: 72 }}><Icon name="bat" size={34} /></div>}
-              </div>
-              <div className="vp-hero-text">
-                <div className={`vp-hero-name${dv(event.name)}`}>{event.name}</div>
-                {(event.season || event.description) && <div className="vp-hero-meta">{[event.season && `Season ${event.season}`, event.description].filter(Boolean).join(', ')}</div>}
-              </div>
-            </section>
-            <section className="vp-strip" aria-label="Auction progress">
-              {[['Sold', stats.sold, 'var(--ok)'], ['Unsold', stats.unsold, 'var(--bad)'], ['Available', stats.available, 'var(--gold)'], ['Total', stats.total, 'var(--accent)']].map(([l, v, c]) => (
-                <div key={l} className="vp-stat" style={{ '--c': c }}><b>{v}</b><span>{l}</span></div>
-              ))}
-            </section>
-          </>
-        )}
-
-        <main className="vp-main">
-          {popup && !cinematic && <ResultPopup popup={popup} onDismiss={() => setPopup(null)} />}
-          <div className="vp-stage" style={{ '--base': stageWipe > 0 ? '.12s' : '0s' }}>
-            {stageWipe > 0 && <Wipe key={stageWipe} />}
-            {showLive ? (
-              <>
-                <div className="vp-photo rv" style={{ '--d': '0s' }} key={`ph-${p._id}`}>
-                  <PlayerPhoto player={p} color="#fff" />
-                  {live && <div className="vp-badge live"><span className="dot" />Bidding live</div>}
-                  {status === 'Sold' && <div className="vp-badge sold"><Icon name="check" size={13} />Sold</div>}
-                  {status === 'Unsold' && <div className="vp-badge unsold"><Icon name="x" size={13} />Unsold</div>}
-                  <div className="vp-cap"><span style={{ color: roleColor, borderColor: roleColor }}>{p.role}</span><b className={dv(p.name).trim()}>{p.name}</b></div>
+          {fullscreen ? (
+            /* no header in fullscreen: only a small floating bar (shows on hover) with exit, theme and live status */
+            <div className="fs-tools">{toolsJsx}</div>
+          ) : (
+            <>
+              <header className="vp-head">
+                <div className="vp-brand">
+                  <i className="vp-mark" />
+                  <div className="vp-kicker">Live auction{event.season ? `, season ${event.season}` : ''}<b className={dv(event.name).trim()}>{event.name}</b></div>
                 </div>
-                <div className="vp-info rv" style={{ '--d': '.1s' }} key={`in-${p._id}`}>
-                  <div className="vp-id rv" style={{ '--d': '.2s' }}>
-                    <span className="vp-role" style={{ color: roleColor }}>{p.role}</span>
-                    <div className={`vp-name${dv(p.name)}`}>{p.name}</div>
-                    {details.length > 0 && <div className="vp-sub">{details.join(', ')}</div>}
+                {toolsJsx}
+              </header>
+              <section className={`vp-hero${p ? ' compact' : ''}`}>
+                <div className="vp-hero-banner">
+                  {event.logo
+                    ? <Banner src={event.logo} alt={event.name} mh={p ? '84px' : 'clamp(140px,28vh,320px)'} mw={p ? 'min(440px,42vw)' : '100%'} />
+                    : <div className="vp-logo" style={{ width: 72, height: 72 }}><Icon name="bat" size={34} /></div>}
+                </div>
+                <div className="vp-hero-text">
+                  <div className={`vp-hero-name${dv(event.name)}`}>{event.name}</div>
+                  {(event.season || event.description) && <div className="vp-hero-meta">{[event.season && `Season ${event.season}`, event.description].filter(Boolean).join(', ')}</div>}
+                </div>
+              </section>
+              <section className="vp-strip" aria-label="Auction progress">
+                {[['Sold', stats.sold, 'var(--ok)'], ['Unsold', stats.unsold, 'var(--bad)'], ['Available', stats.available, 'var(--gold)'], ['Total', stats.total, 'var(--accent)']].map(([l, v, c]) => (
+                  <div key={l} className="vp-stat" style={{ '--c': c }}><b>{v}</b><span>{l}</span></div>
+                ))}
+              </section>
+            </>
+          )}
+
+          <main className="vp-main">
+            {popup && !cinematic && <ResultPopup popup={popup} onDismiss={() => setPopup(null)} />}
+            <div className="vp-stage" style={{ '--base': stageWipe > 0 ? '.12s' : '0s' }}>
+              {stageWipe > 0 && <Wipe key={stageWipe} />}
+              {showLive ? (
+                <>
+                  <div className="vp-photo rv" style={{ '--d': '0s' }} key={`ph-${p._id}`}>
+                    <PlayerPhoto player={p} color="#fff" />
+                    {live && <div className="vp-badge live"><span className="dot" />Bidding live</div>}
+                    {status === 'Sold' && <div className="vp-badge sold"><Icon name="check" size={13} />Sold</div>}
+                    {status === 'Unsold' && <div className="vp-badge unsold"><Icon name="x" size={13} />Unsold</div>}
+                    <div className="vp-cap"><span style={{ color: roleColor, borderColor: roleColor }}>{p.role}</span><b className={dv(p.name).trim()}>{p.name}</b></div>
                   </div>
-                  {details.length > 0 && <div className="vp-sub vp-m-sub" style={{ marginTop: -6 }}>{details.join(', ')}</div>}
-                  <div className="rv" style={{ '--d': '.3s' }}>{renderBid()}</div>
-                  {bidRows.length > 0 && (
-                    <div className="rv" style={{ '--d': '.4s' }}>
-                      <div className="vp-sec">Latest bids</div>
-                      <div className="vp-hist">
-                        {bidRows.map((b, i) => (
-                          <div key={`${b.teamName}-${b.amount}-${i}`} className={`vp-hist-row${i === 0 ? ' top' : ''}`}><span className={dv(b.teamName).trim()}>{b.teamName}</span><span>{formatCurrency(b.amount)}</span></div>
-                        ))}
+                  <div className="vp-info rv" style={{ '--d': '.1s' }} key={`in-${p._id}`}>
+                    <div className="vp-id rv" style={{ '--d': '.2s' }}>
+                      <span className="vp-role" style={{ color: roleColor }}>{p.role}</span>
+                      <div className={`vp-name${dv(p.name)}`}>{p.name}</div>
+                      {details.length > 0 && <div className="vp-sub">{details.join(', ')}</div>}
+                    </div>
+                    {details.length > 0 && <div className="vp-sub vp-m-sub" style={{ marginTop: -6 }}>{details.join(', ')}</div>}
+                    <div className="rv" style={{ '--d': '.3s' }}>{renderBid()}</div>
+                    {bidRows.length > 0 && (
+                      <div className="rv" style={{ '--d': '.4s' }}>
+                        <div className="vp-sec">Latest bids</div>
+                        <div className="vp-hist">
+                          {bidRows.map((b, i) => (
+                            <div key={`${b.teamName}-${b.amount}-${i}`} className={`vp-hist-row${i === 0 ? ' top' : ''}`}><span className={dv(b.teamName).trim()}>{b.teamName}</span><span>{formatCurrency(b.amount)}</span></div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                  {nums.length > 0 && (
-                    <div className="rv" style={{ '--d': '.5s' }}>
-                      <div className="vp-sec">Career record</div>
-                      <div className="vp-numbers">{nums.map(n => <div key={n.label} className="vp-num" style={{ '--sc': n.color }}><b>{n.val}</b><span>{n.label}</span></div>)}</div>
-                    </div>
-                  )}
-                  {p.basePrice != null && !bidRows.length && <div className="vp-sub" style={{ marginTop: 0 }}>Base price {formatCurrency(p.basePrice)}</div>}
-                </div>
-              </>
-            ) : (
-              <Stage
-                event={event} sponsors={sponsors} teams={teams} players={players} stats={stats}
-                last={history[0]} fullscreen={fullscreen} paused={paused} player={p} pre={pre} pin={pinned ? bc : null}
-                bid={sess?.currentBidTeamName ? sess.currentBid : null} teamName={sess?.currentBidTeamName}
-              />
+                    )}
+                    {nums.length > 0 && (
+                      <div className="rv" style={{ '--d': '.5s' }}>
+                        <div className="vp-sec">Career record</div>
+                        <div className="vp-numbers">{nums.map(n => <div key={n.label} className="vp-num" style={{ '--sc': n.color }}><b>{n.val}</b><span>{n.label}</span></div>)}</div>
+                      </div>
+                    )}
+                    {p.basePrice != null && !bidRows.length && <div className="vp-sub" style={{ marginTop: 0 }}>Base price {formatCurrency(p.basePrice)}</div>}
+                  </div>
+                </>
+              ) : (
+                <Stage
+                  event={event} sponsors={sponsors} teams={teams} players={players} stats={stats}
+                  last={history[0]} fullscreen={fullscreen} paused={paused} player={p} pre={pre} pin={pinned ? bc : null}
+                  bid={sess?.currentBidTeamName ? sess.currentBid : null} teamName={sess?.currentBidTeamName}
+                />
+              )}
+            </div>
+
+            {!fullscreen && (
+              <aside className="vp-side" aria-label="Teams and players">
+                {renderTabs('vp-tabs')}
+                {renderPanel()}
+              </aside>
             )}
-          </div>
+          </main>
+
+          {!fullscreen && !isPopout && <div className="vp-foot">मा. श्री. पवन पाटणे यांच्या सहकार्याने ❤️</div>}
 
           {!fullscreen && (
-            <aside className="vp-side" aria-label="Teams and players">
-              {renderTabs('vp-tabs')}
-              {renderPanel()}
-            </aside>
-          )}
-        </main>
+            <>
+              <nav className="vp-dock" aria-label="Quick actions">
+                <button className={panelOpen ? 'on' : ''} onClick={() => setPanelOpen(true)}><Icon name="teams" size={17} />Teams</button>
+                <button className={chatOpen ? 'on' : ''} onClick={() => { setChatOpen(o => !o); setUnread(0); }}>
+                  <Icon name="chat" size={17} />Chat
+                  {!chatOpen && unread > 0 && <b className="bdg">{unread > 9 ? '9+' : unread}</b>}
+                </button>
+              </nav>
 
-        {!fullscreen && !isPopout && <div className="vp-foot">मा. श्री. पवन पाटणे यांच्या सहकार्याने ❤️</div>}
+              {panelOpen && (
+                <>
+                  <div className="vp-backdrop" onClick={() => setPanelOpen(false)} />
+                  <div className="vp-sheet" role="dialog" aria-label="Teams and players">
+                    <div className="vp-handle" />
+                    {renderTabs('vp-tabs')}
+                    {renderPanel()}
+                  </div>
+                </>
+              )}
 
-        {!fullscreen && (
-          <>
-            <nav className="vp-dock" aria-label="Quick actions">
-              <button className={panelOpen ? 'on' : ''} onClick={() => setPanelOpen(true)}><Icon name="teams" size={17} />Teams</button>
-              <button className={chatOpen ? 'on' : ''} onClick={() => { setChatOpen(o => !o); setUnread(0); }}>
-                <Icon name="chat" size={17} />Chat
-                {!chatOpen && unread > 0 && <b className="bdg">{unread > 9 ? '9+' : unread}</b>}
+              <button className="vp-fab" aria-label={chatOpen ? 'Close chat' : 'Open live chat'} onClick={() => { setChatOpen(o => !o); setUnread(0); }}>
+                <Icon name={chatOpen ? 'x' : 'chat'} size={22} />
+                {!chatOpen && unread > 0 && <b>{unread > 9 ? '9+' : unread}</b>}
               </button>
-            </nav>
-
-            {panelOpen && (
-              <>
-                <div className="vp-backdrop" onClick={() => setPanelOpen(false)} />
-                <div className="vp-sheet" role="dialog" aria-label="Teams and players">
-                  <div className="vp-handle" />
-                  {renderTabs('vp-tabs')}
-                  {renderPanel()}
+              <div className={`vp-chat${chatOpen ? '' : ' closed'}`}>
+                <div className="vp-handle" onClick={() => setChatOpen(false)} style={{ cursor: 'pointer' }} />
+                <div className="vp-chat-in">
+                  <ChatPanel token={token} guestName={undefined} onNewMessage={() => { if (!chatOpen) setUnread(c => c + 1); }} />
                 </div>
-              </>
-            )}
-
-            <button className="vp-fab" aria-label={chatOpen ? 'Close chat' : 'Open live chat'} onClick={() => { setChatOpen(o => !o); setUnread(0); }}>
-              <Icon name={chatOpen ? 'x' : 'chat'} size={22} />
-              {!chatOpen && unread > 0 && <b>{unread > 9 ? '9+' : unread}</b>}
-            </button>
-            <div className={`vp-chat${chatOpen ? '' : ' closed'}`}>
-              <div className="vp-handle" onClick={() => setChatOpen(false)} style={{ cursor: 'pointer' }} />
-              <div className="vp-chat-in">
-                <ChatPanel token={token} guestName={undefined} onNewMessage={() => { if (!chatOpen) setUnread(c => c + 1); }} />
               </div>
-            </div>
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      </WipeCtx.Provider>
     </ThemeCtx.Provider>
   );
 }

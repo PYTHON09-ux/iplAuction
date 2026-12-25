@@ -3,11 +3,12 @@ import { useApp } from '../context/AppContext';
 import { api, formatCurrency, buildFormData } from '../utils/api';
 import ImageUpload from '../components/ImageUpload';
 import Icon from '../components/Icon';
+import ThemePicker from '../theme/ThemePicker';
 
-const EMPTY_EVENT = { name: '', description: '', season: '', defaultTeamBudget: 8000000, defaultBasePrice: 100000, minBidIncrement: 10000, status: 'Draft', categoryCapEnabled: false, categoryCaps: { batsman: '', bowler: '', allRounder: '' } };
+const EMPTY_EVENT = { name: '', themeId: 'classic', transitionUrl: '', description: '', season: '', defaultTeamBudget: 8000000, defaultBasePrice: 100000, minBidIncrement: 10000, status: 'Draft', categoryCapEnabled: false, categoryCaps: { batsman: '', bowler: '', allRounder: '' } };
 
 // the only fields an auction form edits (nothing else is sent to the server)
-const EDITABLE = ['name', 'description', 'season', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement', 'status', 'categoryCapEnabled', 'categoryCaps'];
+const EDITABLE = ['name', 'themeId', 'transitionUrl', 'description', 'season', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement', 'status', 'categoryCapEnabled', 'categoryCaps'];
 const pickEditable = (src) => EDITABLE.reduce((o, k) => { o[k] = src?.[k] ?? EMPTY_EVENT[k]; return o; }, {});
 
 const Row = ({ label, value }) => (
@@ -216,7 +217,8 @@ export default function Events({ setPage }) {
                 <option>Draft</option><option>Active</option><option>Completed</option>
               </select>
             </div>
-
+            <ThemePicker themeId={form.themeId} transitionUrl={form.transitionUrl}
+              onChange={patch => setForm(f => ({ ...f, ...patch }))} />
             <div className="modal-footer">
               <button className="btn btn-ghost" onClick={() => setShowCreate(false)}>Cancel</button>
               <button className="btn btn-primary" onClick={handleSave} disabled={loading}>
