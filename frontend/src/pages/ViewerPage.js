@@ -613,6 +613,29 @@ const CSS = `
   /* PNG logos: no box behind them. Other formats keep the current style. */
 .vp.vp .sp-card:has(> img[src*=".png" i]){background:none;border:0;box-shadow:none}
 .vp.vp .vp-tlogo:has(> img[src*=".png" i]){background:transparent!important;border:0;box-shadow:none}
+
+/* bigger boxes for PNG logos only */
+
+/* team slide */
+.vp.vp.vp .tm-left .sp-card:has(> img[src*=".png" i]){width:100%;padding:0}
+.vp.vp.vp .tm-left .sp-card img[src*=".png" i]{width:100%;height:clamp(180px,48vh,560px);max-height:none;object-fit:contain}
+
+/* all teams slide and purse slide */
+.vp.vp.vp .tile .lg.team:has(img[src*=".png" i]){height:auto}
+.vp.vp.vp .tile .vp-tlogo:has(> img[src*=".png" i]){width:clamp(90px,18vh,190px);height:clamp(90px,18vh,190px)}
+.vp.vp.vp .pu-card .vp-tlogo:has(> img[src*=".png" i]){width:clamp(64px,11vh,120px);height:clamp(64px,11vh,120px)}
+
+/* sold and last result */
+.vp.vp.vp .res-team .vp-tlogo:has(> img[src*=".png" i]){width:clamp(90px,11vw,180px);height:clamp(90px,11vw,180px)}
+
+/* transition logo */
+.vp.vp.vp .wipe-logo[src*=".png" i]{width:min(75%,700px);height:65%;max-height:none}
+
+/* tournament logo */
+.vp.vp .bn:has(> img[src*=".png" i]){width:min(100%,calc(var(--mh,120px) * var(--ar,2) * 1.35))}
+
+/* keep logos whole, not cropped */
+.vp.vp .vp-tlogo img[src*=".png" i]{object-fit:contain}
 }
 `;
 
