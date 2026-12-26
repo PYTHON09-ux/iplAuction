@@ -7,6 +7,7 @@ import AuctioneerPortal from './AuctioneerPortal.jsx';
 import { broadcastApi } from '../utils/broadcastApi';
 import Wipe, { WipeCtx } from '../theme/ThemedWipe';
 import { getTheme, themeVars } from '../theme/themes';
+import useViewerLive from '../utils/useViewerLive';
 
 const RESULT_MS = 7000;
 /* The cinematic screens (sold, unsold) run in any fullscreen view.
@@ -1312,11 +1313,14 @@ function ViewerMain({ token }) {
     return () => { alive = false; clearInterval(id); };
   }, [token]);
 
+  const dataRef = useRef(null);
+  dataRef.current = data;
+  const connected = useViewerLive({ token, dataRef, setData, refetch: fetchData });   // live updates by socket
   useEffect(() => {
     fetchData();
-    const id = setInterval(fetchData, 3000);
+    const id = setInterval(fetchData, connected ? 20000 : 3000);   // slow safety check while the socket works
     return () => clearInterval(id);
-  }, [fetchData]);
+  }, [fetchData, connected]);
 
   useEffect(() => {
     if (data?.event?.name) document.title = `${data.event.name}, Live auction`;
@@ -1478,7 +1482,7 @@ function ViewerMain({ token }) {
             <div>
               <small>{sold ? 'Acquired by' : 'Leading team'}</small>
               <b className={dv(sess.currentBidTeamName).trim()}>{sess.currentBidTeamName}</b>
-              <small>{sold && bt?.remainingBudget != null ? `Purse left ${formatCurrency(bt.remainingBudget)}` : `${sess.bids?.length ?? 0} bid${sess.bids?.length === 1 ? '' : 's'}`}</small>
+              <small>{sold && bt?.remainingBudget != null ? `Purse left ${formatCurrency(bt.remainingBudget)}` : `${nBids} bid${nBids === 1 ? '' : 's'}`}</small>
             </div>
           </div>
         ) : <small style={{ color: 'var(--muted)', fontSize: 'clamp(13px,1.3vw,18px)' }}>Waiting for the first bid</small>}
@@ -1488,6 +1492,7 @@ function ViewerMain({ token }) {
 
   const toggle = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'));
   const nums = statList(p?.stats);
+  const nBids = sess?.bidsCount ?? sess?.bids?.length ?? 0;
   const bidRows = sess?.bids?.length ? [...sess.bids].reverse().slice(0, 5) : [];
   const pre = !sess && history.length === 0 && (stats.sold + stats.unsold) === 0;   // the auction has not started yet
 

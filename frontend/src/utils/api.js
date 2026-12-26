@@ -1,4 +1,5 @@
 const BASE = 'https://iplauction-production-ee83.up.railway.app/api';
+export const SOCKET_URL = BASE.replace(/\/api\/?$/, '');
 
 const getToken = () => localStorage.getItem('ca_token');
 
