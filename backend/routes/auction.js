@@ -8,8 +8,9 @@ const Player = require('../models/Player');
 const Team = require('../models/Team');
 const auth = require('../middleware/auth');
 const calc = require('../utils/auctionBidCalculator');
+const realtime = require('../utils/realtime');
 
-AuctionRequestLog.init().catch(() => { });   // make sure the unique index exists
+AuctionRequestLog.init().catch(() => {});   // make sure the unique index exists
 
 /* ───────────────────────── helpers ───────────────────────── */
 
@@ -56,30 +57,27 @@ async function claimRequest(requestId, route, s) {
 
 const loadEvent = (session, team, s) => {
   const id = session.auctionEvent?._id || session.auctionEvent || team?.auctionEvent;
-  return id ? AuctionEvent.findById(id)
-    .select('defaultBasePrice minBidIncrement categoryCapEnabled categoryCaps').session(s).lean() : null;
+  return id ? AuctionEvent.findById(id).select('defaultBasePrice minBidIncrement').session(s).lean() : null;
 };
 
-/** Base prices of every other eligible player. The player on the block is excluded because
+/** Base prices of every other eligible player (still Available AND going to be auctioned: inAuction is not false).
+ *  The player on the block is excluded because
  *  winning them is exactly what the bid is for. Same pool rule the team portal uses. */
 async function loadPool(auctionEvent, excludePlayerId, s) {
-  const rows = await Player.find({
-    auctionEvent: auctionEvent ?? null,
-    status: 'Available',
-    inAuction: { $ne: false },
-    _id: { $ne: excludePlayerId },
-  }).select('basePrice role').session(s).lean();
-  return rows.map(p => ({ price: p.basePrice || 0, role: p.role }));
+  const rows = await Player.find({ auctionEvent: auctionEvent ?? null, status: 'Available', inAuction: { $ne: false }, _id: { $ne: excludePlayerId } })
+    .select('basePrice').session(s).lean();
+  return rows.map(p => p.basePrice || 0);
 }
 
-// new helper 
-async function loadCounts(team, s) {
-  const rows = await Player.find({ _id: { $in: team.players } }).select('role').session(s).lean();
-  return calc.countRoles(rows);
-}
+const recent = (bids) => (bids || []).slice(-5).map(b => ({ team: b.team, teamName: b.teamName, amount: b.amount, timestamp: b.timestamp }));
 
-const loadRole = async (playerId, s) =>
-  playerId ? (await Player.findById(playerId).select('role').session(s).lean())?.role : undefined;
+/** Tell every connected viewer / team / admin screen about the new bid state (best effort, never throws). */
+function broadcastBid(doc) {
+  realtime.emitBid({
+    eventId: doc.auctionEvent, sessionId: doc._id, status: doc.status, currentBid: doc.currentBid, basePrice: doc.basePrice,
+    leader: doc.currentBidTeam, bidsCount: doc.bids.length, lastBid: doc.bids[doc.bids.length - 1], recentBids: recent(doc.bids),
+  });
+}
 
 /* ───────────────────────── read-only routes (unchanged) ───────────────────────── */
 
@@ -110,12 +108,11 @@ router.get('/stats', async (req, res) => {
   try {
     const { auctionEvent } = req.query;
     const filter = auctionEvent ? { auctionEvent } : {};
-    const playerFilter = { ...filter, inAuction: { $ne: false } };
     const [total, sold, unsold, available, teams] = await Promise.all([
-      Player.countDocuments(playerFilter),
-      Player.countDocuments({ ...playerFilter, status: 'Sold' }),
-      Player.countDocuments({ ...playerFilter, status: 'Unsold' }),
-      Player.countDocuments({ ...playerFilter, status: 'Available' }),
+      Player.countDocuments(filter),
+      Player.countDocuments({ ...filter, status: 'Sold' }),
+      Player.countDocuments({ ...filter, status: 'Unsold' }),
+      Player.countDocuments({ ...filter, status: 'Available' }),
       Team.find(filter),
     ]);
     const totalBudgetSpent = teams.reduce((s, t) => s + (t.budget - t.remainingBudget), 0);
@@ -135,11 +132,11 @@ router.post('/start', auth, async (req, res) => {
     if (existing) return res.status(400).json({ error: 'An auction is already active. Close it first.' });
     const player = await Player.findById(playerId);
     if (!player) return res.status(404).json({ error: 'Player not found' });
-    if (player.inAuction === false) return res.status(400).json({ error: 'This player is not in the auction' });
     if (player.status !== 'Available') return res.status(400).json({ error: 'Player is not available for auction' });
     const session = new AuctionSession({ player: playerId, auctionEvent: auctionEvent || null, currentBid: player.basePrice, basePrice: player.basePrice, status: 'Active' });
     await session.save();
     const populated = await session.populate('player');
+    realtime.emitSession(populated);
     res.status(201).json(populated);
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
@@ -152,7 +149,7 @@ router.post('/bid', auth, async (req, res) => {
     const { sessionId, teamId, amount, expectedCurrentBid, requestId } = req.body;
     assertId(sessionId, 'sessionId'); assertId(teamId, 'teamId');
 
-    const id = await runTx(async (s) => {
+    const out = await runTx(async (s) => {
       await claimRequest(requestId, 'bid', s);
 
       const session = await AuctionSession.findById(sessionId).session(s);
@@ -164,29 +161,25 @@ router.post('/bid', auth, async (req, res) => {
         throw new AuctionError(400, 'This team is not part of the running auction', 'WRONG_EVENT');
       }
 
-      const event = await loadEvent(session, team, s);
-      const pool = await loadPool(team.auctionEvent, session.player, s);
-      const counts = await loadCounts(team, s);
-      const playerRole = await loadRole(session.player, s);
-      const v = calc.validateBid({ amount, expectedCurrentBid, team, event, session, pool, counts, playerRole });
+      const [event, poolPrices] = await Promise.all([loadEvent(session, team, s), loadPool(team.auctionEvent, session.player, s)]);
+      const v = calc.validateBid({ amount, expectedCurrentBid, team, event, session, poolPrices });
       if (!v.ok) throw new AuctionError(v.status, v.message, v.code, v.details);
 
       // Compare-and-set: only succeeds if nobody has bid / undone since we read the session.
       const updated = await AuctionSession.findOneAndUpdate(
-        {
-          _id: session._id, status: 'Active', currentBid: session.currentBid,
-          currentBidTeam: session.currentBidTeam ?? null, bids: { $size: session.bids.length }
-        },
-        {
-          $push: { bids: { team: team._id, teamName: team.name, amount: v.amount } },
-          $set: { currentBid: v.amount, currentBidTeam: team._id, currentBidTeamName: team.name }
-        },
+        { _id: session._id, status: 'Active', currentBid: session.currentBid,
+          currentBidTeam: session.currentBidTeam ?? null, bids: { $size: session.bids.length } },
+        { $push: { bids: { team: team._id, teamName: team.name, amount: v.amount } },
+          $set: { currentBid: v.amount, currentBidTeam: team._id, currentBidTeamName: team.name } },
         { new: true, session: s });
       if (!updated) throw new AuctionError(409, 'Another bid was placed first. Review the current price and bid again', 'STALE_BID');
-      return updated._id;
+      return { id: updated._id, updated, team, event };
     });
 
-    res.json(await AuctionSession.findById(id).populate(['player', 'currentBidTeam']));
+    // announce straight from the data we already have: viewers see the bid the moment it is saved
+    const u = out.updated;
+    realtime.emitBid({ eventId: u.auctionEvent, sessionId: out.id, status: u.status, currentBid: u.currentBid, basePrice: u.basePrice, leader: out.team, bidsCount: u.bids.length, lastBid: u.bids[u.bids.length - 1], recentBids: recent(u.bids), event: out.event });
+    res.json(await AuctionSession.findById(out.id).populate(['player', 'currentBidTeam']));
   } catch (err) { sendError(res, err, 400); }
 });
 
@@ -220,10 +213,8 @@ router.post('/sold', auth, async (req, res) => {
 
       // 3. the purse, the free slot and "not already in the roster" are checked in the same write
       const team = await Team.findOneAndUpdate(
-        {
-          _id: session.currentBidTeam, remainingBudget: { $gte: price - 0.005 }, players: { $ne: player._id },
-          $expr: { $lt: [{ $size: '$players' }, '$maxPlayers'] }
-        },
+        { _id: session.currentBidTeam, remainingBudget: { $gte: price - 0.005 }, players: { $ne: player._id },
+          $expr: { $lt: [{ $size: '$players' }, '$maxPlayers'] } },
         { $inc: { remainingBudget: -price }, $addToSet: { players: player._id } }, { new: true, session: s });
       if (!team) {
         const t = await Team.findById(session.currentBidTeam).session(s);
@@ -234,16 +225,10 @@ router.post('/sold', auth, async (req, res) => {
       }
 
       // 4. final guard: after this sale the team must still be able to reach its MINIMUM squad
-      const event = await loadEvent(session, team, s);
-      const caps = calc.getCaps(event);
-      const counts = await loadCounts(team, s);          // already includes this player
-      if (caps && caps[player.role] !== undefined && counts[player.role] > caps[player.role]) {
-        throw new AuctionError(409, `${team.name} already has the maximum ${player.role} players`, 'CATEGORY_FULL');
-      }
       const { min } = calc.squadRules(team);
-      const requiredMore = Math.max(0, min - team.players.length);
+      const requiredMore = Math.max(0, min - team.players.length);        // only the MINIMUM squad must stay affordable
       const pool = await loadPool(team.auctionEvent, player._id, s);
-      const reserve = calc.reserveFor(pool, requiredMore, caps, counts).sum;
+      const reserve = calc.cheapestSum(pool, Math.min(requiredMore, pool.length));
       if (team.remainingBudget < reserve - 0.005) {
         throw new AuctionError(409, `${team.name} could not reach its minimum squad of ${min} after this sale. Undo the bid or lower the price`,
           'SQUAD_NOT_COMPLETABLE', { remainingAfter: team.remainingBudget, minToComplete: reserve, minPlayers: min });
@@ -251,6 +236,7 @@ router.post('/sold', auth, async (req, res) => {
       return { session: closed, player, team };
     });
 
+    realtime.emitSold(out);
     res.json(out);
   } catch (err) { sendError(res, err, 500); }
 });
@@ -272,6 +258,7 @@ router.post('/unsold', auth, async (req, res) => {
       if (!player) throw new AuctionError(409, 'This player is no longer available', 'PLAYER_NOT_AVAILABLE');
       return { session, player };
     });
+    realtime.emitUnsold(out);
     res.json(out);
   } catch (err) { sendError(res, err, 500); }
 });
@@ -288,6 +275,7 @@ router.post('/pause', auth, async (req, res) => {
     const next = session.status === 'Active' ? 'Paused' : 'Active';
     const updated = await AuctionSession.findOneAndUpdate({ _id: sessionId, status: session.status }, { $set: { status: next } }, { new: true });
     if (!updated) return res.status(409).json({ error: 'The auction changed. Try again', code: 'STALE_SESSION' });
+    realtime.emitPause(updated);
     res.json(updated);
   } catch (err) { sendError(res, err, 500); }
 });
@@ -310,17 +298,17 @@ router.post('/undo-bid', auth, async (req, res) => {
       const prev = session.bids[session.bids.length - 2];
       const updated = await AuctionSession.findOneAndUpdate(
         { _id: session._id, status: 'Active', bids: { $size: session.bids.length }, currentBid: session.currentBid },
-        {
-          $pop: { bids: 1 },
+        { $pop: { bids: 1 },
           $set: prev
             ? { currentBid: prev.amount, currentBidTeam: prev.team, currentBidTeamName: prev.teamName }
-            : { currentBid: session.basePrice, currentBidTeam: null, currentBidTeamName: null }
-        },
+            : { currentBid: session.basePrice, currentBidTeam: null, currentBidTeamName: null } },
         { new: true, session: s });
       if (!updated) throw new AuctionError(409, 'The bids changed. Review them and try again', 'STALE_BID');
       return updated._id;
     });
-    res.json(await AuctionSession.findById(id).populate(['player', 'currentBidTeam']));
+    const doc = await AuctionSession.findById(id).populate(['player', 'currentBidTeam']);
+    broadcastBid(doc);
+    res.json(doc);
   } catch (err) { sendError(res, err, 500); }
 });
 
@@ -345,14 +333,10 @@ router.post('/bid-batch', auth, async (req, res) => {
       }
 
       const teamIds = [...new Set(ops.filter(o => o.type === 'bid').map(o => String(o.teamId)))];
-      const teams = await Team.find({ _id: { $in: teamIds } }).select('name minPlayers maxPlayers players remainingBudget auctionEvent').session(s);
+      const teams = await Team.find({ _id: { $in: teamIds } }).select('name shortName color logo minPlayers maxPlayers players remainingBudget auctionEvent').session(s);
       const byId = new Map(teams.map(t => [String(t._id), t]));
       const event = await loadEvent(session, teams[0], s);
       const pools = new Map();
-
-      const playerRole = await loadRole(session.player, s);
-      const countsByTeam = new Map();
-      for (const t of teams) countsByTeam.set(String(t._id), await loadCounts(t, s));
 
       // working copy of the session; nothing is written until the loop ends
       const live = {
@@ -374,10 +358,7 @@ router.post('/bid-batch', auth, async (req, res) => {
           if (!team) { failure = { status: 404, message: 'Team not found', code: 'TEAM_NOT_FOUND' }; break; }
           const key = String(team.auctionEvent ?? '');
           if (!pools.has(key)) pools.set(key, await loadPool(team.auctionEvent, session.player, s));
-          const v = calc.validateBid({
-            amount: op.amount, team, event, session: live,
-            pool: pools.get(key), counts: countsByTeam.get(String(team._id)), playerRole
-          });
+          const v = calc.validateBid({ amount: op.amount, team, event, session: live, poolPrices: pools.get(key) });
           if (!v.ok) { failure = { status: v.status, message: v.message, code: v.code, details: v.details }; break; }
           live.bids.push({ team: team._id, teamName: team.name, amount: v.amount });
           Object.assign(live, { currentBid: v.amount, currentBidTeam: team._id, currentBidTeamName: team.name });
@@ -392,9 +373,18 @@ router.post('/bid-batch', auth, async (req, res) => {
           { new: true, session: s });
         if (!done) throw new AuctionError(409, 'The auction changed while applying the bids. Review them and try again', 'STALE_BID');
       }
-      return { applied, failure, currentBid: live.currentBid, bids: live.bids.length };
+      return {
+        applied, failure, currentBid: live.currentBid, bids: live.bids.length,
+        leaderId: live.currentBidTeam, leader: byId.get(String(live.currentBidTeam)) || null,
+        lastBid: live.bids[live.bids.length - 1] || null, recent: live.bids.slice(-5), basePrice: session.basePrice, eventId: session.auctionEvent, event,
+      };
     });
 
+    if (out.applied) {                       // operations before a failure were kept, so they are broadcast too
+      let leader = out.leader;
+      if (!leader && out.leaderId) leader = await Team.findById(out.leaderId).select('name shortName color logo').lean();
+      realtime.emitBid({ eventId: out.eventId, sessionId, currentBid: out.currentBid, basePrice: out.basePrice, leader, bidsCount: out.bids, lastBid: out.lastBid, recentBids: recent(out.recent), event: out.event });
+    }
     if (out.failure) {
       const f = out.failure;
       return res.status(f.status).json({ error: f.message, code: f.code, ...(f.details ? { details: f.details } : {}), applied: out.applied });
@@ -415,7 +405,6 @@ router.post('/reset-player', auth, async (req, res) => {
 
       const p0 = await Player.findById(playerId).session(s);
       if (!p0) throw new AuctionError(404, 'Player not found', 'PLAYER_NOT_FOUND');
-      if (p0.status === 'Retained') throw new AuctionError(409, 'Remove this player as owner or icon in the team first', 'PLAYER_RETAINED');
       if (await AuctionSession.exists({ player: p0._id, status: { $in: ['Active', 'Paused'] } }).session(s)) {
         throw new AuctionError(409, 'This player is on the block right now. Mark the auction Sold or Unsold first', 'PLAYER_ON_BLOCK');
       }
@@ -451,6 +440,7 @@ router.post('/reset-player', auth, async (req, res) => {
     });
 
     const { player, refunded, refundedTeam, warning } = out;
+    realtime.refresh(player.auctionEvent, 'player-reset');
     res.json({
       ...player.toObject(), refunded, refundedTeam, ...(warning ? { warning } : {}),
       message: refunded && refundedTeam ? `${player.name} reset. ${refundedTeam.name} got ₹${refunded.toLocaleString()} back` : `${player.name} reset`,
@@ -479,24 +469,20 @@ router.get('/bid-power', auth, async (req, res) => {
     const teams = await Team.find(eventId ? { auctionEvent: eventId } : {})
       .select('minPlayers maxPlayers players remainingBudget auctionEvent').lean();
     const event = await loadEvent(session || {}, teams[0], null);
-    const caps = calc.getCaps(event);
-    const playerRole = await loadRole(session?.player, null);
 
     const pools = new Map();
     const out = [];
     for (const t of teams) {
       const key = String(t.auctionEvent ?? '');
       if (!pools.has(key)) pools.set(key, await loadPool(t.auctionEvent, session?.player ?? null, null));
-      const counts = await loadCounts(t, null);
       const pw = calc.computeBidPower({
         remaining: t.remainingBudget, minPlayers: t.minPlayers, maxPlayers: t.maxPlayers,
-        have: t.players.length, pool: pools.get(key), caps, counts, playerRole,
+        have: t.players.length, poolPrices: pools.get(key),
       });
       out.push({
         teamId: t._id, have: t.players.length, min: pw.min, max: pw.max, needed: pw.needed,
         requiredMore: pw.requiredMore, requiredAfter: pw.requiredAfter, reserve: pw.reserve,
         maxBid: pw.maxBid, notEnoughPlayers: pw.notEnoughPlayers,
-        blocked: pw.blocked, counts, caps, playerRole,
       });
     }
     res.json({ sessionId: session?._id || null, minBidIncrement: calc.effectiveIncrement(event), teams: out });

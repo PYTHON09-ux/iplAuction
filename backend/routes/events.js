@@ -6,7 +6,8 @@ const Player = require('../models/Player');
 const AuctionSession = require('../models/AuctionSession');
 const auth = require('../middleware/auth');
 const { uploadAuction, cloudinary } = require('../middleware/cloudinary');
-const { linkRetained } = require('../utils/retained');
+const liveCache = require('../utils/liveCache');
+const realtime = require('../utils/realtime');
 const { teamUpload, stripServerOwned, applyTeamImages, destroyImages, uploadedIds } = require('../utils/teamImages');
 
 /* ───────────────────────── helpers ───────────────────────── */
@@ -22,7 +23,7 @@ const uploadedUrl = (req) => (req.files?.logo?.[0] || req.files?.image?.[0])?.pa
 
 // Only these fields can be changed on an auction. Everything else the browser sends
 // (teams, players, viewerToken, _id, timestamps ...) is ignored.
-const EVENT_FIELDS = ['name', 'description', 'season','themeId', 'transitionUrl', 'status', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement', 'categoryCapEnabled', 'categoryCaps'];
+const EVENT_FIELDS = ['name', 'description', 'season', 'status', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement'];
 const NUMERIC = new Set(['defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement']);
 
 function pickEventFields(body = {}) {
@@ -34,21 +35,7 @@ function pickEventFields(body = {}) {
       if (v === '') continue;
       const n = Number(v);
       if (!Number.isNaN(n)) out[k] = n;
-    }
-    else if (k === 'categoryCapEnabled') {
-      out[k] = v === true || v === 'true';
-    }
-    else if (k === 'categoryCaps') {
-      try {
-        const c = typeof v === 'string' ? JSON.parse(v) : v;
-        out[k] = {};
-        for (const key of ['batsman', 'bowler', 'allRounder']) {
-          out[k][key] = c[key] === '' || c[key] == null ? null : Math.max(0, Math.floor(Number(c[key])) || 0);
-        }
-      } catch (e) { delete out[k]; }
-    }
-
-    else if (k === 'name') {
+    } else if (k === 'name') {
       const t = String(v).trim();
       if (t) out[k] = t;
     } else {
@@ -81,48 +68,51 @@ router.get('/', async (req, res) => {
 router.get('/:token/live', async (req, res) => {
   try {
     const token = req.params.token.toUpperCase();
-    const event = await AuctionEvent.findOne({ viewerToken: token });
-    if (!event) return res.status(404).json({ error: 'Event not found' });
+    // answers are shared for 2 seconds and thrown away the moment anything changes (see utils/liveCache.js)
+    const body = await liveCache.wrap(token, 2000, async () => {
+      const event = await AuctionEvent.findOne({ viewerToken: token });
+      if (!event) return null;
 
-    const [teams, players, currentSession, history] = await Promise.all([
-      Team.find({ auctionEvent: event._id })
-        .populate('players', 'name role soldPrice imageUrl'),
-      Player.find({ auctionEvent: event._id, status: { $ne: 'Retained' } })
-        .populate('team', 'name shortName color logo'),
-      AuctionSession.findOne({ auctionEvent: event._id, status: { $in: ['Active', 'Paused'] } })
-        .populate('player')
-        .populate('currentBidTeam', 'name shortName color logo'),
-      AuctionSession.find({ auctionEvent: event._id, status: { $in: ['Sold', 'Unsold'] } })
-        .populate('player', 'name role imageUrl')
-        .populate('currentBidTeam', 'name shortName color logo')
-        .sort('-endTime')
-        .limit(20),
-    ]);
+      const [teams, players, currentSession, history] = await Promise.all([
+        Team.find({ auctionEvent: event._id })
+          .populate('players', 'name role soldPrice imageUrl'),
+        Player.find({ auctionEvent: event._id })
+          .populate('team', 'name shortName color logo'),
+        AuctionSession.findOne({ auctionEvent: event._id, status: { $in: ['Active', 'Paused'] } })
+          .populate('player')
+          .populate('currentBidTeam', 'name shortName color logo'),
+        AuctionSession.find({ auctionEvent: event._id, status: { $in: ['Sold', 'Unsold'] } })
+          .populate('player', 'name role imageUrl')
+          .populate('currentBidTeam', 'name shortName color logo')
+          .sort('-endTime')
+          .limit(20),
+      ]);
 
-    const stats = {
-      total: players.length,
-      sold: players.filter(p => p.status === 'Sold').length,
-      unsold: players.filter(p => p.status === 'Unsold').length,
-      available: players.filter(p => p.status === 'Available').length,
-    };
+      const stats = {
+        total: players.length,
+        sold: players.filter(p => p.status === 'Sold').length,
+        unsold: players.filter(p => p.status === 'Unsold').length,
+        available: players.filter(p => p.status === 'Available').length,
+      };
 
-    res.json({
-      event: {
-        name: event.name,
-        season: event.season,
-        description: event.description,
-        logo: event.logo,
-        status: event.status,
-        viewerToken: event.viewerToken,
-        themeId: event.themeId, 
-        transitionUrl: event.transitionUrl
-      },
-      teams,
-      players,
-      currentSession,
-      history,
-      stats,
+      return { eventId: event._id, body: JSON.stringify({
+        event: {
+          name: event.name,
+          season: event.season,
+          description: event.description,
+          logo: event.logo,
+          status: event.status,
+          viewerToken: event.viewerToken,
+        },
+        teams,
+        players,
+        currentSession,
+        history,
+        stats,
+      }) };
     });
+    if (!body) return res.status(404).json({ error: 'Event not found' });
+    res.type('application/json').send(body);
   } catch (err) {
     console.error('Live route error:', err);
     res.status(500).json({ error: err.message });
@@ -141,11 +131,6 @@ router.put('/team/:teamId', auth, teamUpload, async (req, res) => {
     // never take these from the browser: they are owned by the server or populated copies
     ['_id', '__v', 'createdAt', 'updatedAt', 'players', 'auctionEvent', 'remainingBudget'].forEach(k => delete body[k]);
     stripServerOwned(body);              // image urls / public ids only ever come from real uploads
-
-    const prev = [team.ownerPlayer, team.iconPlayer];
-    ['ownerPlayer', 'iconPlayer'].forEach(k => {
-      if (body[k] !== undefined) { team.set(k, body[k] || null); delete body[k]; }
-    });
 
     for (const [k, raw] of Object.entries(body)) {
       const path = Team.schema.path(k);
@@ -173,10 +158,9 @@ router.put('/team/:teamId', auth, teamUpload, async (req, res) => {
     }
 
     const replaced = applyTeamImages(req, team);
-    const commit = await linkRetained(team, prev);
     await team.save();
-    await commit();
     await destroyImages(replaced);           // old images are removed only after the new state is saved
+    realtime.refresh(team.auctionEvent, 'team');
     await team.populate('players', 'name role soldPrice imageUrl');
     res.json(team);
   } catch (err) {
@@ -222,6 +206,8 @@ router.put('/:id', auth, uploadImage, async (req, res) => {
       { new: true, runValidators: true }
     ).populate('teams', 'name shortName color logo');
     if (!event) return res.status(404).json({ error: 'Event not found' });
+    realtime.forgetEvent(event._id);
+    realtime.refresh(event._id, 'event');
     res.json(event);
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
@@ -231,11 +217,11 @@ router.delete('/:id', auth, async (req, res) => {
   try {
     const event = await AuctionEvent.findById(req.params.id);
     if (!event) return res.status(404).json({ error: 'Event not found' });
-    await Player.updateMany({ auctionEvent: event._id, status: 'Retained' }, { inAuction: true });
     await Player.updateMany({ auctionEvent: event._id }, { status: 'Available', soldPrice: null, team: null, auctionEvent: null });
     await Team.deleteMany({ auctionEvent: event._id });
     await AuctionSession.deleteMany({ auctionEvent: event._id });
     await event.deleteOne();
+    realtime.refresh(event._id, 'event-deleted');
     res.json({ message: 'Event deleted' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -250,6 +236,7 @@ router.post('/:id/teams', auth, async (req, res) => {
     await team.save();
     event.teams.push(team._id);
     await event.save();
+    realtime.refresh(event._id, 'team');
     res.status(201).json(team);
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
@@ -263,6 +250,7 @@ router.post('/:id/players', auth, async (req, res) => {
     await player.save();
     event.players.push(player._id);
     await event.save();
+    realtime.refresh(event._id, 'players');
     res.status(201).json(player);
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
