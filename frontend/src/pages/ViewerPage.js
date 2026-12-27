@@ -5,7 +5,7 @@ import TeamPortal from './TeamPortal.jsx';
 import RegisterPage from './RegisterPage.jsx';
 import AuctioneerPortal from './AuctioneerPortal.jsx';
 import { broadcastApi } from '../utils/broadcastApi';
-import Wipe, { WipeCtx } from '../theme/ThemedWipe';
+import Wipe, { WipeCtx, WIPE_SWAP_MS, WIPE_REVEAL_S, WIPE_STAGE_S } from '../theme/ThemedWipe';
 import { getTheme, themeVars } from '../theme/themes';
 import useViewerLive from '../utils/useViewerLive';
 
@@ -119,8 +119,8 @@ function useIsMobile(q = '(max-width: 860px)') {
 }
 
 /* returns the value to show and a counter that bumps when the wipe should play.
-   The shown value changes half way through the wipe, while the screen is covered. */
-function useSwap(target, ms = 720) {
+   The shown value changes while the wipe covers the screen (WIPE_SWAP_MS, set in theme/ThemedWipe.jsx). */
+function useSwap(target, ms = WIPE_SWAP_MS) {
   const [shown, setShown] = useState(target);
   const [wipe, setWipe] = useState(0);
   const first = useRef(true);
@@ -244,7 +244,7 @@ const CSS = `
 .vp-ibtn:hover{color:var(--text);border-color:var(--line2)}
 .vp-hero{position:relative;flex-shrink:0;margin:12px 18px 10px;border-radius:var(--r);overflow:hidden;display:flex;align-items:center;gap:clamp(16px,3vw,40px);padding:clamp(14px,2.4vh,26px) clamp(16px,3vw,40px) clamp(14px,2.4vh,26px) clamp(20px,3vw,44px);min-height:clamp(170px,27vh,320px);color:#fff;background:linear-gradient(120deg,#060e26,#0c2262 62%,#123288);border:1px solid var(--line2)}
 .vp-hero.compact{min-height:0;padding:10px 18px 10px 22px;gap:16px}
-.vp-hero::before{content:"";position:absolute;inset:0 -60px;background:linear-gradient(120deg,var(--pn2),var(--pn1)) 0 1px,transparent 1px 28px);animation:hatchMove 3.2s linear infinite;pointer-events:none}
+.vp-hero::before{content:"";position:absolute;inset:0 -60px;background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 1px,transparent 1px 28px);animation:hatchMove 3.2s linear infinite;pointer-events:none}
 .vp-hero::after{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(180deg,var(--gold),#3b82f6)}
 .vp-hero-banner{position:relative;z-index:1;flex:0 1 54%;align-self:stretch;display:flex;align-items:center;justify-content:center;min-width:0}
 .vp-hero.compact .vp-hero-banner{flex:0 0 auto;align-self:auto}
@@ -1075,7 +1075,7 @@ function Deck({ event, sponsors, teams, players, pre, fullscreen, lead, pin, las
   }
   const idx = shown % n;
   return (
-    <div className="deck" style={{ '--base': wipe ? '.9s' : '.05s' }}>
+    <div className="deck" style={{ '--base': wipe ? WIPE_REVEAL_S : '.05s' }}>
       {wipe > 0 && <Wipe key={wipe} />}
       <FitSlide key={shown}>
         {cur.t === 'pause' && <PauseSlide player={cur.lead.player} bid={cur.lead.bid} teamName={cur.lead.teamName} />}
@@ -1338,7 +1338,7 @@ function ViewerMain({ token }) {
     if (shownKey === liveKey) return;
     if (liveKey === 'stage') { setShownKey('stage'); return; }    // leaving the bid: switch straight away
     setStageWipe(w => w + 1);
-    const t = setTimeout(() => setShownKey(liveKey), 720);
+    const t = setTimeout(() => setShownKey(liveKey), WIPE_SWAP_MS);
     return () => clearTimeout(t);
   }, [liveKey, shownKey, !!data]); // eslint-disable-line
 
@@ -1553,7 +1553,7 @@ function ViewerMain({ token }) {
 
           <main className="vp-main">
             {popup && !cinematic && <ResultPopup popup={popup} onDismiss={() => setPopup(null)} />}
-            <div className="vp-stage" style={{ '--base': stageWipe > 0 ? '.12s' : '0s' }}>
+            <div className="vp-stage" style={{ '--base': stageWipe > 0 ? WIPE_STAGE_S : '0s' }}>
               {stageWipe > 0 && <Wipe key={stageWipe} />}
               {showLive ? (
                 <>

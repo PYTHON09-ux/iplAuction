@@ -5,9 +5,34 @@
 .vp.vp[data-layout] .pu-amt{color:#fff}
 .vp.vp[data-layout] .person-tx small{color:#fff;opacity:.8}
 
+/* ───── text: a word is split only when it is longer than the whole line ─────
+   The viewer styles use "overflow-wrap:anywhere", which also lets a narrow box shrink to one letter
+   per line. "break-word" wraps between words first and never makes a box narrower than its longest word. */
+.vp.vp :is(.tile b,.tile small,.pu-tx b,.pu-tx small,.person-tx b,.person-tx small,.sp-nm,.id-name,.id-desc,.ov-name,.vp-name,.vp-hero-name,.vp-sub,.vp-bidder b,.vp-bidder small,.res-team span,.res-sub,.rs-name,.rs-team b,.ps-title,.ps-player b,.ps-player span,.kpi b,.kpi span,.h-line){
+  overflow-wrap:break-word;
+  word-break:normal;
+  hyphens:manual;
+}
+
+/* ───── cards never squeeze a name into a thin column: the amount or the logo drops to the next line instead ───── */
+.vp.vp .pu-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.vp.vp .pu-card{flex-wrap:wrap}
+.vp.vp .pu-tx{flex:1 1 9em;min-width:min(9em,100%)}
+.vp.vp .pu-amt{margin-left:auto}
+.vp.vp .person{flex-wrap:wrap}
+.vp.vp .person-tx{flex:1 1 9em;min-width:min(9em,100%)}
+.vp.vp .res-team{flex-wrap:wrap}
+.vp.vp .res-team span{flex:1 1 7em}
+.vp.vp .vp-bidder{flex-wrap:wrap}
+.vp.vp .vp-bidder>div:not(.vp-tlogo){flex:1 1 9em;min-width:min(9em,100%)}
+.vp.vp .tile b{max-width:100%}
+@media (max-width:560px){
+.vp.vp .tiles .tile{width:calc(50% - 8px)}
+}
+
 @media (min-width:861px){
 /* ───── showcase: centred, tall cards, big photos ───── */
-.vp.vp[data-layout=showcase] .tiles.teams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;max-width:1200px}
+.vp.vp[data-layout=showcase] .tiles.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));width:100%;max-width:1200px}
 .vp.vp[data-layout=showcase] .tiles.teams .tile{width:auto;border-radius:999px 999px 16px 16px;border-top:5px solid var(--gold)}
 
 .vp.vp[data-layout=showcase] .tm-grid{grid-template-columns:1fr;justify-items:center;gap:2vh}
@@ -18,9 +43,10 @@
 .vp.vp[data-layout=showcase] .tm-right .person{flex-direction:column;text-align:center;width:min(34%,420px);padding:14px;border-left-width:1px;border-bottom:5px solid var(--gold)}
 .vp.vp[data-layout=showcase] .tm-right .person-ph{width:100%;height:30vh}
 
-.vp.vp[data-layout=showcase] .pu-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.vp.vp[data-layout=showcase] .pu-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
 .vp.vp[data-layout=showcase] .pu-card{flex-direction:column;text-align:center;gap:1vh;border-left-width:1px;border-top:6px solid var(--tc,var(--gold))}
 .vp.vp[data-layout=showcase] .pu-tx{width:100%;flex:none}
+.vp.vp[data-layout=showcase] .pu-amt{margin-left:0}
 
 .vp.vp[data-layout=showcase] .pl-card{border-radius:999px 999px 14px 14px}
 .vp.vp[data-layout=showcase] .pl-ph{width:auto;aspect-ratio:1;border-radius:50%;border:3px solid var(--gold)}
@@ -29,8 +55,10 @@
 .vp.vp[data-layout=strips] .h-line{justify-content:flex-start;max-width:1300px;border-left:10px solid var(--gold);padding-left:14px}
 .vp.vp[data-layout=strips] .h-line::before{display:none}
 
-.vp.vp[data-layout=strips] .tiles.teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:1200px}
-.vp.vp[data-layout=strips] .tiles.teams .tile{width:auto;flex-direction:row;text-align:left;padding:1.2vh 3vw;border-top:0;border-left:10px solid var(--gold);clip-path:polygon(3% 0,100% 0,97% 100%,0 100%)}
+.vp.vp[data-layout=strips] .tiles.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));width:100%;max-width:1200px}
+.vp.vp[data-layout=strips] .tiles.teams .tile{width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:1vh 1.4vw;text-align:left;padding:1.2vh 3vw;border-top:0;border-left:10px solid var(--gold);clip-path:polygon(3% 0,100% 0,97% 100%,0 100%)}
+.vp.vp[data-layout=strips] .tiles.teams .tile .lg{width:auto;flex:none}
+.vp.vp[data-layout=strips] .tiles.teams .tile b{flex:1 1 8em;text-align:left}
 .vp.vp[data-layout=strips] .tiles.teams .tile small{margin-left:auto;white-space:nowrap}
 
 .vp.vp[data-layout=strips] .tm-grid{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}
@@ -38,7 +66,7 @@
 .vp.vp[data-layout=strips] .tm-right .person{border-left-width:10px;padding-right:4vw;clip-path:polygon(0 0,100% 0,94% 100%,0 100%)}
 .vp.vp[data-layout=strips] .tm-grid.solo{grid-template-columns:1fr}
 
-.vp.vp[data-layout=strips] .pu-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:2vw}
+.vp.vp[data-layout=strips] .pu-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));column-gap:2vw}
 .vp.vp[data-layout=strips] .pu-card{border-radius:0;border-left-width:14px;padding-right:3vw;clip-path:polygon(0 0,100% 0,96% 100%,0 100%)}
 
 .vp.vp[data-layout=strips] .pl-card{flex-direction:row;flex-wrap:wrap;justify-content:center;border-top:0;border-bottom:5px solid var(--gold);border-radius:0}

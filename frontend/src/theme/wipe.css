@@ -1,7 +1,8 @@
-/* 1.8s transition. The screen is fully covered at 0.72s, when the viewer swaps its content.
+/* The transition length comes from WIPE_MS in ThemedWipe.jsx, passed in as --wipe-dur (2.7s if it is missing).
+   The screen is fully covered between 35% and 55% of it, when the viewer swaps its content.
    Only transform and opacity are animated, which keeps it smooth on TVs and laptops. */
 .wipe.wipe{position:absolute;inset:0;z-index:30;overflow:hidden;pointer-events:none}
-.wipe i{position:absolute;display:block;will-change:transform;backface-visibility:hidden;background:linear-gradient(110deg,var(--pn2),var(--pn1));animation:1.8s cubic-bezier(.65,0,.35,1) both;animation-delay:calc(var(--n) * 25ms)}
+.wipe i{position:absolute;display:block;will-change:transform;backface-visibility:hidden;background:linear-gradient(110deg,var(--pn2),var(--pn1));animation:var(--wipe-dur,2.7s) cubic-bezier(.65,0,.35,1) both;animation-delay:calc(var(--n) * var(--wipe-dur,2.7s) / 72)}
 .wipe i:nth-of-type(2){background:var(--accent)}
 .wipe i:nth-of-type(3){background:var(--gold)}
 .wipe i:nth-of-type(4){background:linear-gradient(110deg,var(--pn1),var(--pn2))}
@@ -17,7 +18,7 @@
 [data-wipe=iris] .wipe i{left:50%;top:50%;width:250%;aspect-ratio:1;border-radius:50%;animation-name:wIris}
 @keyframes wIris{0%{transform:translate(-50%,-50%) scale(0)}35%,55%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,-50%) scale(0)}}
 
-.wipe-logo{position:absolute;left:50%;top:50%;width:min(34%,340px);max-height:40%;object-fit:contain;animation:wLogo 1.8s cubic-bezier(.22,1,.36,1) both}
+.wipe-logo{position:absolute;left:50%;top:50%;width:min(34%,340px);max-height:40%;object-fit:contain;animation:wLogo var(--wipe-dur,2.7s) cubic-bezier(.22,1,.36,1) both}
 @keyframes wLogo{0%,22%{opacity:0;transform:translate(-50%,-50%) scale(.7)}40%,60%{opacity:1;transform:translate(-50%,-50%) scale(1)}78%,100%{opacity:0;transform:translate(-50%,-50%) scale(1.15)}}
 .wipe-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 @media (prefers-reduced-motion:reduce){.wipe.wipe{display:none}}
