@@ -99,21 +99,25 @@ router.get('/:token/live', async (req, res) => {
         available: players.filter(p => p.status === 'Available').length,
       };
 
-      return { eventId: event._id, body: JSON.stringify({
-        event: {
-          name: event.name,
-          season: event.season,
-          description: event.description,
-          logo: event.logo,
-          status: event.status,
-          viewerToken: event.viewerToken,
-        },
-        teams,
-        players,
-        currentSession,
-        history,
-        stats,
-      }) };
+      return {
+        eventId: event._id, body: JSON.stringify({
+          event: {
+            name: event.name,
+            season: event.season,
+            description: event.description,
+            logo: event.logo,
+            status: event.status,
+            viewerToken: event.viewerToken,
+            themeId: event.themeId,
+            transitionUrl: event.transitionUrl,
+          },
+          teams,
+          players,
+          currentSession,
+          history,
+          stats,
+        })
+      };
     });
     if (!body) return res.status(404).json({ error: 'Event not found' });
     res.type('application/json').send(body);
