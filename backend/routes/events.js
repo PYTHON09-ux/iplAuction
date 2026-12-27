@@ -23,7 +23,8 @@ const uploadedUrl = (req) => (req.files?.logo?.[0] || req.files?.image?.[0])?.pa
 
 // Only these fields can be changed on an auction. Everything else the browser sends
 // (teams, players, viewerToken, _id, timestamps ...) is ignored.
-const EVENT_FIELDS = ['name', 'description', 'season', 'status', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement'];
+const EVENT_FIELDS = ['name', 'description', 'season', 'status', 'defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement',
+  'themeId', 'transitionUrl', 'categoryCapEnabled', 'categoryCaps'];
 const NUMERIC = new Set(['defaultTeamBudget', 'defaultBasePrice', 'minBidIncrement']);
 
 function pickEventFields(body = {}) {
@@ -38,6 +39,9 @@ function pickEventFields(body = {}) {
     } else if (k === 'name') {
       const t = String(v).trim();
       if (t) out[k] = t;
+    } else if (k === 'categoryCaps') {
+      // FormData sends this object as a JSON string
+      try { out[k] = typeof v === 'string' ? JSON.parse(v) : v; } catch { /* ignore bad input */ }
     } else {
       out[k] = typeof v === 'string' ? v : String(v);
     }
